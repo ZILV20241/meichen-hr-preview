@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#102923" />
+    <title>美宸人力 · 集团人力资源与项目运营平台</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23102923'/%3E%3Cpath d='M12 17h8l12 18 12-18h8v30h-8V30L32 48 20 30v17h-8z' fill='%23d8bd8f'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./assets/vendor/tabler.min.css" />
+    <link rel="stylesheet" href="./assets/vendor/tabler-icons.min.css" />
+    <link rel="stylesheet" href="./assets/app.css" />
+  </head>
+  <body>
+    <div class="app-frame" id="app">
+      <aside class="sidebar" id="sidebar" aria-label="主导航">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <span>MC</span>
+            <i></i>
+          </div>
+          <div class="brand-copy">
+            <strong>美宸人力</strong>
+            <span>PEOPLE &amp; DELIVERY</span>
+          </div>
+          <button class="icon-button mc-sidebar-close" id="sidebarClose" aria-label="关闭导航">
+            <i class="ti ti-x"></i>
+          </button>
+        </div>
+
+        <div class="entity-switch">
+          <span class="entity-kicker">当前组织</span>
+          <button type="button" id="entityButton">
+            <span class="entity-icon"><i class="ti ti-building-estate"></i></span>
+            <span>
+              <strong>美宸人力集团</strong>
+              <small>总部及 3 个运营中心</small>
+            </span>
+            <i class="ti ti-chevrons-up-down"></i>
+          </button>
+        </div>
+
+        <nav class="nav-groups" id="mainNav"></nav>
+
+        <div class="sidebar-foot">
+          <div class="system-state">
+            <span class="state-pulse"></span>
+            <div>
+              <strong>演示环境运行正常</strong>
+              <small>数据更新于 2 分钟前</small>
+            </div>
+          </div>
+          <button class="sidebar-help" id="openGuide">
+            <i class="ti ti-book-2"></i>
+            <span>使用说明</span>
+            <kbd>?</kbd>
+          </button>
+        </div>
+      </aside>
+
+      <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+      <section class="workspace">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button class="icon-button mobile-menu" id="mobileMenu" aria-label="打开导航">
+              <i class="ti ti-menu-2"></i>
+            </button>
+            <div class="breadcrumb">
+              <span>美宸人力</span>
+              <i class="ti ti-chevron-right"></i>
+              <strong id="breadcrumbCurrent">经营总览</strong>
+            </div>
+          </div>
+
+          <div class="topbar-actions">
+            <button class="global-search" id="globalSearchButton" type="button">
+              <i class="ti ti-search"></i>
+              <span>搜索人员、项目、审批事项</span>
+              <kbd>Ctrl K</kbd>
+            </button>
+            <span class="topbar-divider"></span>
+            <button class="period-picker" id="periodButton" type="button">
+              <i class="ti ti-calendar-event"></i>
+              <span>2026 年 12 月</span>
+              <i class="ti ti-chevron-down"></i>
+            </button>
+            <button class="icon-button has-notice" id="noticeButton" aria-label="消息通知">
+              <i class="ti ti-bell"></i>
+              <b id="noticeCount">3</b>
+            </button>
+            <span class="topbar-divider"></span>
+            <button class="user-switcher" id="userButton" aria-haspopup="true">
+              <span class="avatar avatar-sm avatar-green" id="topAvatar">顾</span>
+              <span class="user-copy">
+                <strong id="topUserName">顾承岳</strong>
+                <small id="topUserRole">总经理</small>
+              </span>
+              <i class="ti ti-chevron-down"></i>
+            </button>
+          </div>
+        </header>
+
+        <main class="page-stage" id="pageContent" tabindex="-1"></main>
+      </section>
+    </div>
+
+    <div class="command-layer" id="commandLayer" aria-hidden="true">
+      <button class="command-backdrop" id="commandBackdrop" aria-label="关闭搜索"></button>
+      <section class="command-panel" role="dialog" aria-modal="true" aria-label="全局搜索">
+        <div class="command-input-wrap">
+          <i class="ti ti-search"></i>
+          <input id="commandInput" type="text" autocomplete="off" placeholder="搜索人员、工号、项目或功能…" />
+          <kbd>ESC</kbd>
+        </div>
+        <div class="command-results" id="commandResults"></div>
+        <footer class="command-footer">
+          <span><kbd>↵</kbd> 打开</span>
+          <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+          <span><kbd>ESC</kbd> 关闭</span>
+        </footer>
+      </section>
+    </div>
+
+    <div class="drawer-layer" id="drawerLayer" aria-hidden="true">
+      <button class="drawer-backdrop" id="drawerBackdrop" aria-label="关闭详情"></button>
+      <aside class="detail-drawer" id="detailDrawer" aria-label="详情"></aside>
+    </div>
+
+    <div class="modal-layer" id="modalLayer" aria-hidden="true">
+      <button class="modal-backdrop" id="modalBackdrop" aria-label="关闭弹窗"></button>
+      <section class="modal-card" id="modalCard" role="dialog" aria-modal="true"></section>
+    </div>
+
+    <div class="popover-menu user-menu" id="userMenu" aria-hidden="true">
+      <div class="popover-heading">
+        <span>切换演示角色</span>
+        <small>不同岗位看到的工作台不同</small>
+      </div>
+      <div id="roleOptions"></div>
+      <div class="popover-divider"></div>
+      <button id="resetDemo" type="button">
+        <i class="ti ti-restore"></i>
+        重置演示数据
+      </button>
+    </div>
+
+    <div class="popover-menu notice-menu" id="noticeMenu" aria-hidden="true">
+      <div class="popover-heading">
+        <span>待关注事项</span>
+        <small>3 条新的经营提醒</small>
+      </div>
+      <button data-notice="audit" type="button">
+        <span class="notice-icon amber"><i class="ti ti-file-certificate"></i></span>
+        <span><strong>12 份员工资质即将到期</strong><small>内容审核项目 · 10 分钟内</small></span>
+      </button>
+      <button data-notice="attendance" type="button">
+        <span class="notice-icon red"><i class="ti ti-clock-exclamation"></i></span>
+        <span><strong>夜班考勤出现 17 条异常</strong><small>华东运营中心 · 26 分钟前</small></span>
+      </button>
+      <button data-notice="finance" type="button">
+        <span class="notice-icon green"><i class="ti ti-receipt-yen"></i></span>
+        <span><strong>2 笔项目结算待财务确认</strong><small>财务共享中心 · 1 小时前</small></span>
+      </button>
+    </div>
+
+    <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+    <script src="./assets/vendor/tabler.min.js"></script>
+    <script src="./assets/app.js"></script>
+  </body>
+</html>
