@@ -163,6 +163,45 @@
     commandResults: []
   };
 
+  /* ===================== 统一数据底稿 =====================
+     所有页面的人数、入离职、结构类数字都从这里取，保证各页一致。
+     口径：2026 年 12 月 28 日；2025-12 月末在册 7,532 人。 */
+  const HR_TODAY = "2026-12-28";
+  const HR_MONTHLY = (() => {
+    let hc = 7532;
+    return [[1, 268, 240], [2, 156, 228], [3, 352, 236], [4, 286, 238], [5, 298, 232], [6, 318, 241],
+            [7, 286, 245], [8, 312, 236], [9, 324, 238], [10, 284, 236], [11, 318, 236], [12, 306, 218]]
+      .map(([month, hires, exits]) => {
+        const start = hc;
+        hc += hires - exits;
+        return { month, label: month + " 月", hires, exits, start, headcount: hc, onsite: hc - (month < 7 ? 404 + month * 2 : 416), rate: exits / ((start + hc) / 2) * 100 };
+      });
+  })();
+  const HR_YEAR = {
+    startHeadcount: 7532,
+    hires: HR_MONTHLY.reduce((a, m) => a + m.hires, 0),
+    exits: HR_MONTHLY.reduce((a, m) => a + m.exits, 0),
+    get net() { return this.hires - this.exits; },
+    monthNet: HR_MONTHLY[11].headcount - HR_MONTHLY[10].headcount,
+    halfNet: HR_MONTHLY[11].headcount - HR_MONTHLY[5].headcount,
+    halfRate: HR_MONTHLY.slice(6).reduce((a, m) => a + m.rate, 0) / 6,
+    payrollTotal: 56.82e6,          /* 本月人工成本（含社保公积金与福利） */
+    payrollBudget: 58.94e6,
+    revenue: 92.3e6                 /* 本月服务收入 */
+  };
+  /* 本月人工成本按核算单元拆分：合计 = HR_YEAR.payrollTotal；人数 = 各部门在册 */
+  const PAYROLL_UNITS = (() => {
+    const units = [["呼叫中心事业部", 3118, 6450], ["电商客服事业部", 1806, 6700], ["内容审核事业部", 1558, 6900], ["数据服务事业部", 1318, 7100], ["集团职能中心", 416, 13500]];
+    const raw = units.reduce((a, u) => a + u[1] * u[2], 0);
+    const k = 56.82e6 / raw;
+    return units.map(([name, count, per]) => {
+      const total = count * per * k;
+      return { name, count, base: total * 0.64, bonus: total * 0.12, overtime: total * 0.07, social: total * 0.17, total };
+    });
+  })();
+  const M = (v) => (v / 1e6).toFixed(2) + "M";
+  const EXIT_REASONS = [["薪资与福利", 27.4], ["个人发展 / 转行", 21.6], ["家庭与异地", 16.8], ["工作强度 / 夜班", 14.9], ["试用期未通过", 10.2], ["其他", 9.1]];
+
   const SURNAMES = "顾沈林江许程苏温何叶陆秦谢宋唐梁纪罗贺白方周陈徐姜谢邵冯裴阮孟顾叶".split("");
   const GIVEN_A = "知景清予安明书星云若承远嘉闻晚南砚望言以青".split("");
   const GIVEN_B = "夏和宁川舟野衡舒乔木瑶岚微白溪遥澈屿衡安远宁溪".split("");
@@ -244,6 +283,44 @@
     return "呼入客服专员";
   }
 
+  /* 一线员工入职月份分布：近 12 个月按 HR_MONTHLY 入职量 × 留存率，其余按 1–3 / 3–5 / 5 年以上分配 */
+  const HIRE_BUCKETS = (() => {
+    const recent = HR_MONTHLY.map((m) => ({ y: 2026, m: m.month, w: m.hires * (0.97 - (12 - m.month) * 0.045) }));
+    const recentW = recent.reduce((a, b) => a + b.w, 0);
+    const frontline = 7800;
+    const rest = Math.max(0, frontline - recentW);
+    const older = [];
+    for (let k = 0; k < 24; k += 1) older.push({ y: 2025 - Math.floor(k / 12), m: 12 - (k % 12), w: rest * 0.55 / 24 });
+    for (let k = 0; k < 24; k += 1) older.push({ y: 2023 - Math.floor(k / 12), m: 12 - (k % 12), w: rest * 0.29 / 24 });
+    for (let k = 0; k < 60; k += 1) older.push({ y: 2021 - Math.floor(k / 12), m: 12 - (k % 12), w: rest * 0.16 / 60 });
+    const all = recent.concat(older);
+    const total = all.reduce((a, b) => a + b.w, 0);
+    let acc = 0;
+    return all.map((b) => { acc += b.w / total; return { y: b.y, m: b.m, c: acc }; });
+  })();
+
+  function frontlineHire(index) {
+    const h = hash(index, 13);
+    const b = HIRE_BUCKETS.find((x) => h <= x.c) || HIRE_BUCKETS[HIRE_BUCKETS.length - 1];
+    return { y: b.y, m: b.m };
+  }
+
+  function gradeFor(position, isFunction, index) {
+    const map = { "集团总经理": "M6", "项目经理": "M3", "项目副经理": "M2", "运营主管": "M1", "质量主管": "M1", "培训主管": "M1", "排班主管": "M1", "班组长": "P4", "质检专员": "P3", "培训师": "P3", "排班专员": "P3" };
+    if (map[position]) return map[position];
+    if (/总监|负责人/.test(position)) return "M4";
+    if (/经理/.test(position)) return "M2";
+    if (isFunction) return "P" + (3 + Math.floor(hash(index, 41) * 4));
+    return hash(index, 41) < 0.62 ? "P1" : "P2";
+  }
+
+  function contractEndFor(hireDate) {
+    let y = Number(hireDate.slice(0, 4)) + 3;
+    const md = hireDate.slice(4);
+    while (`${y}${md}` <= HR_TODAY) y += 3;
+    return `${y}${md}`;
+  }
+
   function buildSeedEmployees() {
     const pinnedByIndex = new Map(QUICK_LEADERS.map((item) => [item.index, item]));
     let projectOffset = 416;
@@ -286,9 +363,30 @@
       }
 
       const name = pinned ? pinned.name : makeName(i);
-      const hireYear = 2016 + Math.floor(hash(i, 13) * 11);
-      const hireMonth = 1 + Math.floor(hash(i, 17) * 12);
+      const isFunction = i < 416;
+      let hireYear, hireMonth;
+      if (isFunction) {
+        hireYear = 2016 + Math.floor(Math.pow(hash(i, 13), 0.8) * 11);
+        hireMonth = 1 + Math.floor(hash(i, 17) * 12);
+      } else {
+        const hb = frontlineHire(i);
+        hireYear = hb.y; hireMonth = hb.m;
+      }
+      if (pinned && hireYear >= 2025) hireYear -= 3 + (i % 4);
       const hireDay = 1 + Math.floor(hash(i, 19) * 27);
+      const recentHire = hireYear === 2026 && hireMonth >= 10;
+      const eh = hash(i, 37);
+      const education = isFunction
+        ? (eh < 0.18 ? "硕士" : eh < 0.78 ? "本科" : eh < 0.97 ? "大专" : "高中/中专")
+        : (eh < 0.01 ? "硕士" : eh < 0.19 ? "本科" : eh < 0.70 ? "大专" : "高中/中专");
+      const age = isFunction ? 24 + Math.floor(hash(i, 23) * 24) : 19 + Math.floor(Math.pow(hash(i, 23), 1.7) * 21);
+      const statusHash = hash(i, 7);
+      let status = "在职";
+      if (i >= 338 && !pinned) {
+        if (recentHire) status = "试用期";
+        else if (statusHash < 0.007) status = "休假";
+        else if (statusHash < 0.014) status = "待离职";
+      }
       const basePay = i < 416 ? 7200 + Math.floor(hash(i, 21) * 9500) : 4300 + Math.floor(hash(i, 21) * 4200);
       const employee = {
         id: "MC" + pad(i + 1, 5),
@@ -299,17 +397,23 @@
         position,
         region: regionFor(i),
         type: i < 416 ? "全职" : employmentType(i),
-        status: i < 338 ? "在职" : employeeStatus(i),
+        status,
         hireDate: `${hireYear}-${pad(hireMonth, 2)}-${pad(hireDay, 2)}`,
+        gender: hash(i, 43) < (isFunction ? 0.55 : 0.62) ? "女" : "男",
+        age,
+        grade: gradeFor(position, isFunction, i),
+        socialCity: { "华北运营中心": "北京", "华东运营中心": "上海", "西南运营中心": "成都" }[regionFor(i)],
         phone: `138****${pad((i * 7919 + 1043) % 10000, 4)}`,
         idNumber: `1101********${pad((i * 3571 + 86) % 10000, 4)}`,
-        birthDate: `${1981 + Math.floor(hash(i, 23) * 25)}-${pad(1 + Math.floor(hash(i, 29) * 12), 2)}-${pad(1 + Math.floor(hash(i, 31) * 28), 2)}`,
-        education: ["大专", "本科", "本科", "高中/中专", "硕士"][Math.floor(hash(i, 37) * 5)],
+        birthDate: `${2026 - age}-${pad(1 + Math.floor(hash(i, 29) * 12), 2)}-${pad(1 + Math.floor(hash(i, 31) * 28), 2)}`,
+        education,
         basePay,
         bank: `招商银行 尾号 ${pad((i * 431 + 92) % 10000, 4)}`,
+        contractEnd: "",
         emergency: makeName(i + 713) + " · 139****" + pad((i * 193 + 771) % 10000, 4),
         avatarTone: ["avatar-green", "avatar-blue", "avatar-gold", "avatar-plum", "avatar-teal", "avatar-slate"][i % 6]
       };
+      employee.contractEnd = contractEndFor(employee.hireDate);
       employees.push(employee);
     }
     return employees;
@@ -322,6 +426,25 @@
     avatarTone: ["avatar-green", "avatar-blue", "avatar-gold", "avatar-plum"][i % 4]
   }));
   const EMPLOYEES = seedEmployees.concat(addedEmployees);
+
+  /* 基于员工档案实时汇总，供各页统一引用 */
+  const HR_STATS = (() => {
+    const count = (fn) => EMPLOYEES.reduce((acc, e) => { const k = fn(e); acc[k] = (acc[k] || 0) + 1; return acc; }, {});
+    const monthsSince = (d) => (2026 - Number(d.slice(0, 4))) * 12 + (12 - Number(d.slice(5, 7)));
+    return {
+      total: EMPLOYEES.length,
+      region: count((e) => e.region),
+      type: count((e) => e.type),
+      status: count((e) => e.status),
+      education: count((e) => e.education),
+      gender: count((e) => e.gender || "女"),
+      tenure: count((e) => { const m = monthsSince(e.hireDate); return m < 12 ? "1 年以内" : m < 36 ? "1–3 年" : m < 60 ? "3–5 年" : "5 年以上"; }),
+      age: count((e) => { const a = e.age || 30; return a < 25 ? "25 岁以下" : a < 30 ? "25–29 岁" : a < 35 ? "30–34 岁" : a < 40 ? "35–39 岁" : "40 岁及以上"; }),
+      contractDue30: EMPLOYEES.filter((e) => e.contractEnd && e.contractEnd > HR_TODAY && e.contractEnd <= "2027-01-27").length
+    };
+  })();
+  const fmt = (n) => Number(n).toLocaleString("zh-CN");
+  const pctOf = (n, total) => (n / (total || HR_STATS.total) * 100);
 
   function escapeHtml(value) {
     return String(value ?? "")
@@ -373,12 +496,41 @@
     return `
       <div class="page-head">
         <div>
-          <div class="page-eyebrow">${escapeHtml(eyebrow)}</div>
           <h1>${escapeHtml(title)}</h1>
           <p>${escapeHtml(description)}</p>
         </div>
         <div class="page-actions">${actions || ""}</div>
       </div>`;
+  }
+
+  function trendSvg() {
+    const x = (i) => 52 + i * 55;
+    const y = (v) => 156 - (v - 7000) / 1600 * 132;
+    const line = (key) => HR_MONTHLY.map((m, i) => `${i ? "L" : "M"}${x(i)} ${y(m[key]).toFixed(1)}`).join(" ");
+    const hl = 10;
+    const p = HR_MONTHLY[hl];
+    return `
+      <path class="chart-area" d="${line("headcount")} L${x(11)} 156 L${x(0)} 156 Z"/>
+      <path class="chart-line" d="${line("headcount")}"/>
+      <path class="chart-line" style="stroke:#a3bdf5;stroke-width:1.6" d="${line("onsite")}"/>
+      ${HR_MONTHLY.map((m, i) => `<circle cx="${x(i)}" cy="${y(m.headcount).toFixed(1)}" r="2.2" fill="#fff" stroke="#1a56db" stroke-width="1.4"><title>${m.label} 在册 ${fmt(m.headcount)} · 入职 ${m.hires} · 离职 ${m.exits}</title></circle>`).join("")}
+      <line class="chart-cursor" x1="${x(hl)}" y1="26" x2="${x(hl)}" y2="156"/>
+      <rect x="${x(hl) - 62}" y="${y(p.headcount) - 40}" width="124" height="30" rx="3" fill="#0a2a6e"/>
+      <text x="${x(hl)}" y="${y(p.headcount) - 27}" fill="#fff" font-size="10" text-anchor="middle">${p.label} 在册 ${fmt(p.headcount)}</text>
+      <text x="${x(hl)}" y="${y(p.headcount) - 15}" fill="#a3bdf5" font-size="9" text-anchor="middle">入职 ${p.hires} · 离职 ${p.exits}</text>`;
+  }
+
+  function regionRows(withOwner) {
+    const owners = { "华北运营中心": "贺闻川", "华东运营中心": "罗星野", "西南运营中心": "秦砚秋" };
+    const colors = ["#1a56db", "#6e97ee", "#a3bdf5"];
+    const max = Math.max(...Object.values(HR_STATS.region));
+    return ["华北运营中心", "华东运营中心", "西南运营中心"].map((r, i) => {
+      const n = HR_STATS.region[r] || 0;
+      const label = withOwner ? `<strong>${r}</strong> · 负责人 ${owners[r]}` : `<i style="background:${colors[i]}"></i>${r}`;
+      const right = withOwner ? `${fmt(n)} 人` : `${pctOf(n).toFixed(1)}% · ${fmt(n)}`;
+      const w = withOwner ? n / max * 100 : pctOf(n);
+      return `<div><div class="region-item-top"><span>${label}</span><strong>${right}</strong></div><div class="mini-progress"><i style="width:${w.toFixed(1)}%;background:${colors[i]}"></i></div></div>`;
+    }).join("");
   }
 
   function renderDashboard() {
@@ -407,10 +559,10 @@
               </div>
             </div>
             <div class="mc-hero-kpis">
-              <div class="mc-kpi"><span class="mc-kpi-label">集团在册人数</span><div class="mc-kpi-value" data-count="${total}" data-decimals="0">${total.toLocaleString("zh-CN")}<small>人</small></div><div class="mc-kpi-foot"><span class="mc-kpi-delta">↑ 0.51%</span>较上月净增 42 人</div></div>
+              <div class="mc-kpi"><span class="mc-kpi-label">集团在册人数</span><div class="mc-kpi-value" data-count="${total}" data-decimals="0">${total.toLocaleString("zh-CN")}<small>人</small></div><div class="mc-kpi-foot"><span class="mc-kpi-delta">↑ ${(HR_YEAR.monthNet / HR_MONTHLY[10].headcount * 100).toFixed(2)}%</span>较上月净增 ${HR_YEAR.monthNet} 人</div></div>
               <div class="mc-kpi"><span class="mc-kpi-label">项目人员到岗率</span><div class="mc-kpi-value" data-count="${coverage}" data-decimals="1">${coverage}<small>%</small></div><div class="mc-kpi-foot"><span class="mc-kpi-delta is-alert">↓ 0.6pt</span>缺口 ${planned - actual} 人</div></div>
               <div class="mc-kpi"><span class="mc-kpi-label">本月综合出勤率</span><div class="mc-kpi-value" data-count="97.18" data-decimals="2">97.18<small>%</small></div><div class="mc-kpi-foot"><span class="mc-kpi-delta">↑ 0.36pt</span>异常待处理 46 条</div></div>
-              <div class="mc-kpi"><span class="mc-kpi-label">本月人工成本</span><div class="mc-kpi-value" data-count="56.82" data-decimals="2" data-prefix="¥">¥56.82<small>百万</small></div><div class="mc-kpi-foot"><span class="mc-kpi-delta">预算内</span>预算执行率 96.4%</div></div>
+              <div class="mc-kpi"><span class="mc-kpi-label">本月人工成本</span><div class="mc-kpi-value" data-count="56.82" data-decimals="2" data-prefix="¥">¥56.82<small>百万</small></div><div class="mc-kpi-foot"><span class="mc-kpi-delta">预算内</span>预算执行率 ${(HR_YEAR.payrollTotal / HR_YEAR.payrollBudget * 100).toFixed(1)}%</div></div>
               <div class="mc-kpi"><span class="mc-kpi-label">待审批事项</span><div class="mc-kpi-value" data-count="${pending}" data-decimals="0">${pending}<small>项</small></div><div class="mc-kpi-foot"><span class="mc-kpi-delta">待处理</span>需管理层确认</div></div>
             </div>
           </div>
@@ -428,7 +580,7 @@
             </div>
             <div class="card-body">
               <div class="chart-summary">
-                <div class="chart-main"><strong>${total.toLocaleString("zh-CN")}</strong><span>当前在册 · 全年净增 684 人</span></div>
+                <div class="chart-main"><strong>${total.toLocaleString("zh-CN")}</strong><span>当前在册 · 全年入职 ${fmt(HR_YEAR.hires)} / 离职 ${fmt(HR_YEAR.exits)} · 净增 ${HR_YEAR.net} 人</span></div>
                 <div class="legend"><span><i style="background:#1a56db"></i>在册人数</span><span><i style="background:#a3bdf5"></i>项目在岗</span></div>
               </div>
               <div class="trend-chart">
@@ -439,21 +591,8 @@
                       <stop offset="100%" stop-color="#3d74e6" stop-opacity=".015"/>
                     </linearGradient>
                   </defs>
-                  <line class="chart-grid-line" x1="48" y1="24" x2="660" y2="24"/>
-                  <line class="chart-grid-line" x1="48" y1="68" x2="660" y2="68"/>
-                  <line class="chart-grid-line" x1="48" y1="112" x2="660" y2="112"/>
-                  <line class="chart-grid-line" x1="48" y1="156" x2="660" y2="156"/>
-                  <text class="chart-axis-label" x="9" y="28">8.4k</text>
-                  <text class="chart-axis-label" x="9" y="72">8.0k</text>
-                  <text class="chart-axis-label" x="9" y="116">7.6k</text>
-                  <text class="chart-axis-label" x="9" y="160">7.2k</text>
-                  <path class="chart-area" d="M52 113 C95 109 112 105 150 102 S219 105 252 89 S322 96 354 84 S421 86 458 69 S524 75 559 57 S622 48 657 35 L657 156 L52 156 Z"/>
-                  <path class="chart-line" d="M52 113 C95 109 112 105 150 102 S219 105 252 89 S322 96 354 84 S421 86 458 69 S524 75 559 57 S622 48 657 35"/>
-                  <path class="chart-line" style="stroke:#a3bdf5;stroke-width:1.8" d="M52 120 C93 118 118 112 150 107 S215 111 252 98 S324 103 354 91 S425 94 458 79 S523 84 559 68 S621 59 657 46"/>
-                  <line class="chart-cursor" x1="559" y1="26" x2="559" y2="156"/>
-                  <circle class="chart-point" cx="559" cy="57" r="4.5"/>
-                  <rect x="523" y="24" width="72" height="24" rx="5" fill="#0a2a6e"/>
-                  <text x="559" y="40" fill="#fff" font-size="10" text-anchor="middle">11月 · 8,128</text>
+                  ${[8.6, 8.2, 7.8, 7.4, 7.0].map((v, i) => `<line class="chart-grid-line" x1="48" y1="${24 + i * 33}" x2="660" y2="${24 + i * 33}"/><text class="chart-axis-label" x="9" y="${28 + i * 33}">${v.toFixed(1)}k</text>`).join("")}
+                  ${trendSvg()}
                   ${["1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"].map((m, i) => `<text class="chart-axis-label" x="${52 + i * 55}" y="177" text-anchor="middle">${m}</text>`).join("")}
                 </svg>
               </div>
@@ -483,7 +622,7 @@
                   ${topProjects.map((p) => {
                     const ratio = Math.round((p.actual / p.planned) * 100);
                     return `<tr class="clickable" data-project="${p.code}">
-                      <td><div class="cell-primary"><span class="avatar avatar-md ${p.color}">${p.code.slice(-2)}</span><span><strong>${p.name}</strong><small>${p.code} · ${p.type}</small></span></div></td>
+                      <td><div class="cell-primary"><span><strong>${p.name}</strong><small>${p.code} · ${p.type}</small></span></div></td>
                       <td>${p.manager}</td>
                       <td class="mono">${p.actual.toLocaleString()} / ${p.planned.toLocaleString()}</td>
                       <td><div class="project-progress"><div class="mini-progress"><i style="width:${ratio}%" class="${ratio < 97 ? "danger" : ""}"></i></div><strong>${ratio}%</strong></div></td>
@@ -503,9 +642,7 @@
                 <div class="donut-wrap">
                   <div class="donut"><div class="donut-center"><strong>${total.toLocaleString("zh-CN")}</strong><small>在册人员</small></div></div>
                   <div class="region-list">
-                    <div><div class="region-item-top"><span><i style="background:#1a56db"></i>华北运营中心</span><strong>41.0%</strong></div><div class="mini-progress"><i style="width:41%;background:#1a56db"></i></div></div>
-                    <div><div class="region-item-top"><span><i style="background:#a3bdf5"></i>华东运营中心</span><strong>35.0%</strong></div><div class="mini-progress"><i style="width:35%;background:#a3bdf5"></i></div></div>
-                    <div><div class="region-item-top"><span><i style="background:#6e97ee"></i>西南运营中心</span><strong>24.0%</strong></div><div class="mini-progress"><i style="width:24%;background:#6e97ee"></i></div></div>
+                    ${regionRows(false)}
                   </div>
                 </div>
               </div>
@@ -538,10 +675,7 @@
             <div class="card-head"><div class="card-title"><h2>用工结构</h2><p>按用工类型观察灵活用工占比</p></div></div>
             <div class="card-body">
               <div class="region-list">
-                <div><div class="region-item-top"><span>全职员工</span><strong>64.0% · 5,258 人</strong></div><div class="mini-progress"><i style="width:64%"></i></div></div>
-                <div><div class="region-item-top"><span>项目制用工</span><strong>27.0% · 2,218 人</strong></div><div class="mini-progress"><i style="width:27%;background:#a3bdf5"></i></div></div>
-                <div><div class="region-item-top"><span>非全日制</span><strong>5.5% · 452 人</strong></div><div class="mini-progress"><i style="width:5.5%;background:#6e97ee"></i></div></div>
-                <div><div class="region-item-top"><span>实习与外包协作</span><strong>3.5% · 288 人</strong></div><div class="mini-progress"><i style="width:3.5%;background:#a9adb5"></i></div></div>
+                ${[["全职员工", HR_STATS.type["全职"] || 0, ""], ["项目制用工", HR_STATS.type["项目制"] || 0, "#a3bdf5"], ["非全日制", HR_STATS.type["非全日制"] || 0, "#6e97ee"], ["实习与外包协作", (HR_STATS.type["实习"] || 0) + (HR_STATS.type["外包协作"] || 0), "#a9adb5"]].map((r) => `<div><div class="region-item-top"><span>${r[0]}</span><strong>${pctOf(r[1]).toFixed(1)}% · ${fmt(r[1])} 人</strong></div><div class="mini-progress"><i style="width:${pctOf(r[1]).toFixed(1)}%${r[2] ? ";background:" + r[2] : ""}"></i></div></div>`).join("")}
               </div>
             </div>
           </article>
@@ -589,7 +723,7 @@
             <p class="org-lead-quote">以客户交付为中心，建立“集团管控—事业部经营—项目交付—班组执行”的四级责任体系。</p>
           </article>
           <div class="org-metrics">
-            <div class="org-metric"><span>在册人员</span><strong>${EMPLOYEES.length.toLocaleString("zh-CN")}</strong><small>全职占比 64.0%</small></div>
+            <div class="org-metric"><span>在册人员</span><strong>${EMPLOYEES.length.toLocaleString("zh-CN")}</strong><small>全职占比 ${pctOf(HR_STATS.type["全职"] || 0).toFixed(1)}% · 试用期 ${fmt(HR_STATS.status["试用期"] || 0)} 人</small></div>
             <div class="org-metric"><span>组织单元</span><strong>42</strong><small>中心 6 · 事业部 4 · 项目部 32</small></div>
             <div class="org-metric"><span>岗位序列</span><strong>86</strong><small>管理、专业、交付与支持</small></div>
             <div class="org-metric"><span>管理岗位配置率</span><strong>100%</strong><small>关键岗位均设责任人</small></div>
@@ -654,9 +788,7 @@
             <div class="card-head"><div class="card-title"><h2>运营中心配置</h2><p>区域负责人及在册分布</p></div></div>
             <div class="card-body">
               <div class="region-list" style="gap:19px">
-                <div><div class="region-item-top"><span><strong>华北运营中心</strong> · 负责人 贺闻川</span><strong>3,368 人</strong></div><div class="mini-progress"><i style="width:100%;background:#1a56db"></i></div></div>
-                <div><div class="region-item-top"><span><strong>华东运营中心</strong> · 负责人 罗星野</span><strong>2,876 人</strong></div><div class="mini-progress"><i style="width:85%;background:#a3bdf5"></i></div></div>
-                <div><div class="region-item-top"><span><strong>西南运营中心</strong> · 负责人 秦砚秋</span><strong>1,972 人</strong></div><div class="mini-progress"><i style="width:59%;background:#6e97ee"></i></div></div>
+                ${regionRows(true)}
               </div>
               <div class="formula-band" style="margin-top:20px"><span>区域治理原则</span><strong>业务线负责交付</strong><i>+</i><strong>区域负责现场保障</strong><i>+</i><strong>职能中心统一标准</strong></div>
             </div>
@@ -698,8 +830,8 @@
 
         <section class="summary-strip">
           <div class="summary-cell"><span>当前名单</span><strong>${list.length.toLocaleString("zh-CN")}</strong><small>筛选结果</small></div>
-          <div class="summary-cell"><span>全职员工</span><strong>${EMPLOYEES.filter((e) => e.type === "全职").length.toLocaleString("zh-CN")}</strong><small class="good">核心稳定用工</small></div>
-          <div class="summary-cell"><span>项目制与灵活用工</span><strong>${EMPLOYEES.filter((e) => e.type !== "全职").length.toLocaleString("zh-CN")}</strong><small>按项目弹性配置</small></div>
+          <div class="summary-cell"><span>全职员工</span><strong>${EMPLOYEES.filter((e) => e.type === "全职").length.toLocaleString("zh-CN")}</strong><small class="good">占比 ${pctOf(HR_STATS.type["全职"] || 0).toFixed(1)}%</small></div>
+          <div class="summary-cell"><span>项目制与灵活用工</span><strong>${EMPLOYEES.filter((e) => e.type !== "全职").length.toLocaleString("zh-CN")}</strong><small>试用期 ${fmt(HR_STATS.status["试用期"] || 0)} 人 · 30 天内合同到期 ${fmt(HR_STATS.contractDue30)} 人</small></div>
           <div class="summary-cell"><span>人员数据完整率</span><strong>99.8%</strong><small class="warn">18 份资料待补充</small></div>
         </section>
 
@@ -719,8 +851,8 @@
                 ${pageItems.map((employee) => {
                   const index = EMPLOYEES.indexOf(employee);
                   return `<tr class="clickable" data-employee="${index}">
-                    <td><button class="employee-name-button" type="button"><span class="avatar avatar-md ${employee.avatarTone}">${avatarInitial(employee.name)}</span><span><strong style="display:block;font-size:10.5px">${escapeHtml(employee.name)}</strong><small class="mono" style="color:var(--mc-muted);font-size:8.5px">${employee.id}</small></span></button></td>
-                    <td><strong style="display:block;color:var(--mc-ink);font-size:9.5px;font-weight:550">${employee.department}</strong><small style="color:var(--mc-muted);font-size:8.5px">${employee.project === "集团职能" ? employee.project : PROJECTS.find((p) => p.code === employee.project)?.name || employee.project}</small></td>
+                    <td><button class="employee-name-button" type="button"><span class="avatar avatar-md ${employee.avatarTone}">${avatarInitial(employee.name)}</span><span><strong style="display:block;font-size:12.5px">${escapeHtml(employee.name)}</strong><small class="mono" style="color:var(--mc-muted);font-size:11px">${employee.id}</small></span></button></td>
+                    <td><strong style="display:block;color:var(--mc-ink);font-size:12px;font-weight:550">${employee.department}</strong><small style="color:var(--mc-muted);font-size:11px">${employee.project === "集团职能" ? employee.project : PROJECTS.find((p) => p.code === employee.project)?.name || employee.project}</small></td>
                     <td>${employee.position}</td><td>${employee.region.replace("运营中心", "")}</td><td>${employee.type}</td><td class="mono">${employee.hireDate}</td>
                     <td><span class="status-badge ${employee.status === "在职" ? "status-green" : employee.status === "试用期" ? "status-blue" : employee.status === "休假" ? "status-amber" : "status-red"}">${employee.status}</span></td>
                     <td><i class="ti ti-chevron-right" style="color:#a3a4a9"></i></td>
@@ -784,7 +916,7 @@
               <table class="mc-table">
                 <thead><tr><th>招聘岗位 / 需求</th><th>用人部门</th><th>缺口</th><th>到岗进度</th><th>招聘负责人</th><th>状态</th><th></th></tr></thead>
                 <tbody>
-                  ${vacancies.map((v, i) => `<tr class="clickable" data-action="schedule-interviews"><td><div class="cell-primary"><span class="avatar avatar-md ${["avatar-teal","avatar-plum","avatar-gold","avatar-blue","avatar-green","avatar-slate"][i]}">${v[0][0]}</span><span><strong>${v[0]}</strong><small>${v[2]}</small></span></div></td><td>${v[1]}</td><td class="mono" style="color:${v[3] > 20 ? "var(--mc-red)" : "var(--mc-ink)"};font-weight:600">${v[3]}</td><td><div class="project-progress"><div class="mini-progress"><i style="width:${Math.round((v[4]/(v[3]+v[4]))*100)}%"></i></div><strong>${v[4]}/${v[3]+v[4]}</strong></div></td><td>${v[5]}</td><td><span class="status-badge ${v[6] === "紧缺" ? "status-red" : v[6] === "即将关闭" ? "status-green" : v[6] === "关注" ? "status-amber" : "status-blue"}">${v[6]}</span></td><td><i class="ti ti-chevron-right" style="color:#a3a4a9"></i></td></tr>`).join("")}
+                  ${vacancies.map((v, i) => `<tr class="clickable" data-action="schedule-interviews"><td><div class="cell-primary"><span><strong>${v[0]}</strong><small>${v[2]}</small></span></div></td><td>${v[1]}</td><td class="mono" style="color:${v[3] > 20 ? "var(--mc-red)" : "var(--mc-ink)"};font-weight:600">${v[3]}</td><td><div class="project-progress"><div class="mini-progress"><i style="width:${Math.round((v[4]/(v[3]+v[4]))*100)}%"></i></div><strong>${v[4]}/${v[3]+v[4]}</strong></div></td><td>${v[5]}</td><td><span class="status-badge ${v[6] === "紧缺" ? "status-red" : v[6] === "即将关闭" ? "status-green" : v[6] === "关注" ? "status-amber" : "status-blue"}">${v[6]}</span></td><td><i class="ti ti-chevron-right" style="color:#a3a4a9"></i></td></tr>`).join("")}
                 </tbody>
               </table>
             </div>
@@ -924,8 +1056,8 @@
                 <div class="project-number"><span>出勤率</span><strong>${p.attendance}%</strong></div>
               </div>
               <div class="project-card-top" style="align-items:center">
-                <div class="project-staffing" style="flex:1"><span class="avatar avatar-sm ${p.color}">${avatarInitial(p.manager)}</span><div><div style="font-size:8px;color:var(--mc-muted)">项目经理</div><div style="font-size:9.5px;font-weight:600">${p.manager}</div></div></div>
-                <div style="width:110px"><div class="project-progress"><div class="mini-progress"><i style="width:${ratio}%" class="${ratio < 97 ? "danger" : ""}"></i></div><strong>${ratio}%</strong></div><div style="text-align:right;font-size:7.5px;color:var(--mc-muted);margin-top:3px">岗位覆盖</div></div>
+                <div class="project-staffing" style="flex:1"><span class="avatar avatar-sm ${p.color}">${avatarInitial(p.manager)}</span><div><div style="font-size:11px;color:var(--mc-muted)">项目经理</div><div style="font-size:12px;font-weight:600">${p.manager}</div></div></div>
+                <div style="width:110px"><div class="project-progress"><div class="mini-progress"><i style="width:${ratio}%" class="${ratio < 97 ? "danger" : ""}"></i></div><strong>${ratio}%</strong></div><div style="text-align:right;font-size:10px;color:var(--mc-muted);margin-top:3px">岗位覆盖</div></div>
               </div>
             </article>`;
           }).join("")}
@@ -950,7 +1082,7 @@
         `)}
 
         <section class="summary-strip">
-          <div class="summary-cell"><span>本月应发薪资</span><strong>¥56.82M</strong><small>含绩效、补贴与加班费</small></div>
+          <div class="summary-cell"><span>本月人工成本</span><strong>¥56.82M</strong><small>应发 ¥${M(PAYROLL_UNITS.reduce((a, u) => a + u.total - u.social, 0))} + 单位社保公积金</small></div>
           <div class="summary-cell"><span>已核算人数</span><strong>${stage >= 4 ? EMPLOYEES.length.toLocaleString("zh-CN") : "7,558"}</strong><small class="${stage >= 4 ? "good" : "warn"}">${stage >= 4 ? "全员核算完成" : "完成 92.0%"}</small></div>
           <div class="summary-cell"><span>人工成本预算</span><strong>¥58.94M</strong><small class="good">结余 ¥2.12M</small></div>
           <div class="summary-cell"><span>数据校验结果</span><strong>0 项</strong><small class="good">通过 36 项核算规则</small></div>
@@ -970,15 +1102,10 @@
             <div class="card-head"><div class="card-title"><h2>薪酬构成与项目归集</h2><p>集团职能及事业部薪酬成本归集口径</p></div><div class="segmented"><button class="active" type="button">按部门</button><button type="button">按项目</button></div></div>
             <div class="card-body flush" style="overflow-x:auto">
               <table class="mc-table">
-                <thead><tr><th>核算单元</th><th>核算人数</th><th>基本薪酬</th><th>绩效与奖金</th><th>加班与补贴</th><th>合计</th></tr></thead>
+                <thead><tr><th>核算单元</th><th>在册人数</th><th>基本薪酬</th><th>绩效与奖金</th><th>加班与补贴</th><th>单位社保公积金</th><th>人工成本合计</th></tr></thead>
                 <tbody>
-                  ${[
-                    ["呼叫中心事业部", "2,964", "13.46M", "2.18M", "1.26M", "16.90M"],
-                    ["电商客服事业部", "1,712", "8.62M", "1.74M", "0.84M", "11.20M"],
-                    ["内容审核事业部", "1,486", "7.58M", "1.12M", "0.92M", "9.62M"],
-                    ["数据服务事业部", "1,248", "7.24M", "1.28M", "0.56M", "9.08M"],
-                    ["集团职能中心", "396", "6.86M", "1.42M", "0.64M", "8.92M"]
-                  ].map((row, i) => `<tr><td><div class="cell-primary"><span class="avatar avatar-md ${["avatar-teal","avatar-blue","avatar-plum","avatar-gold","avatar-green"][i]}">${row[0][0]}</span><strong style="font-size:10.5px">${row[0]}</strong></div></td><td class="mono">${row[1]}</td><td class="mono">${row[2]}</td><td class="mono">${row[3]}</td><td class="mono">${row[4]}</td><td class="mono" style="color:var(--mc-ink);font-weight:650">${row[5]}</td></tr>`).join("")}
+                  ${PAYROLL_UNITS.map((u) => `<tr><td><strong style="color:var(--mc-ink)">${u.name}</strong></td><td class="mono">${fmt(u.count)}</td><td class="mono">${M(u.base)}</td><td class="mono">${M(u.bonus)}</td><td class="mono">${M(u.overtime)}</td><td class="mono">${M(u.social)}</td><td class="mono" style="color:var(--mc-ink);font-weight:600">${M(u.total)}</td></tr>`).join("")}
+                  <tr class="total-row"><td><strong>合计</strong></td><td class="mono">${fmt(HR_STATS.total)}</td>${["base", "bonus", "overtime", "social", "total"].map((key) => `<td class="mono"><strong>${M(PAYROLL_UNITS.reduce((acc, u) => acc + u[key], 0))}</strong></td>`).join("")}</tr>
                 </tbody>
               </table>
             </div>
@@ -1035,7 +1162,7 @@
               <table class="mc-table">
                 <thead><tr><th>结算单 / 项目</th><th>核算人数</th><th>项目收入</th><th>直接成本</th><th>毛利率</th><th>状态</th><th></th></tr></thead>
                 <tbody>
-                  ${settlements.map((s, i) => `<tr><td><div class="cell-primary"><span class="avatar avatar-md ${["avatar-blue","avatar-plum","avatar-gold","avatar-teal","avatar-green","avatar-red"][i]}">${s[0].slice(-2)}</span><span><strong>${s[1]}</strong><small class="mono">${s[0]} · ${s[2]}</small></span></div></td><td class="mono">${s[3]}</td><td class="mono">${s[4]}</td><td class="mono">${s[5]}</td><td class="mono" style="color:var(--mc-green-700);font-weight:650">${s[6]}</td><td><span class="status-badge ${s[7] === "已确认" ? "status-green" : s[7] === "复核中" ? "status-blue" : "status-amber"}">${s[7]}</span></td><td><button class="btn btn-secondary btn-sm" data-action="view-settlement" data-id="${s[0]}" ${s[7] === "已确认" ? "disabled" : ""}>${s[7] === "已确认" ? "已归档" : "查看"}</button></td></tr>`).join("")}
+                  ${settlements.map((s, i) => `<tr><td><div class="cell-primary"><span><strong>${s[1]}</strong><small class="mono">${s[0]} · ${s[2]}</small></span></div></td><td class="mono">${s[3]}</td><td class="mono">${s[4]}</td><td class="mono">${s[5]}</td><td class="mono" style="color:var(--mc-green-700);font-weight:650">${s[6]}</td><td><span class="status-badge ${s[7] === "已确认" ? "status-green" : s[7] === "复核中" ? "status-blue" : "status-amber"}">${s[7]}</span></td><td><button class="btn btn-secondary btn-sm" data-action="view-settlement" data-id="${s[0]}" ${s[7] === "已确认" ? "disabled" : ""}>${s[7] === "已确认" ? "已归档" : "查看"}</button></td></tr>`).join("")}
                 </tbody>
               </table>
             </div>
@@ -1156,7 +1283,7 @@
               <table class="mc-table">
                 <thead><tr><th>审计编号 / 发现事项</th><th>审计范围</th><th>责任人</th><th>风险</th><th>整改进度</th><th>截止日期</th><th></th></tr></thead>
                 <tbody>
-                  ${AUDIT_FINDINGS.map((item) => `<tr><td><div class="cell-primary"><span class="avatar avatar-md ${item.severity === "高" ? "avatar-red" : item.severity === "中" ? "avatar-gold" : "avatar-slate"}">${item.severity}</span><span><strong>${item.title}</strong><small class="mono">${item.id} · ${item.status}</small></span></div></td><td>${item.area}</td><td>${item.owner}</td><td><span class="status-badge ${item.severity === "高" ? "status-red" : item.severity === "中" ? "status-amber" : "status-blue"}">${item.severity}风险</span></td><td><div class="project-progress"><div class="mini-progress"><i style="width:${item.progress}%" class="${item.progress < 60 ? "danger" : item.progress < 85 ? "warn" : ""}"></i></div><strong>${item.progress}%</strong></div></td><td class="mono">${item.due}</td><td><button class="btn btn-secondary btn-sm" data-action="view-finding" data-id="${item.id}">查看</button></td></tr>`).join("")}
+                  ${AUDIT_FINDINGS.map((item) => `<tr><td><div class="cell-primary"><span class="sev-dot sev-${item.severity === "高" ? "high" : item.severity === "中" ? "mid" : "low"}"></span><span><strong>${item.title}</strong><small class="mono">${item.id} · ${item.status}</small></span></div></td><td>${item.area}</td><td>${item.owner}</td><td><span class="status-badge ${item.severity === "高" ? "status-red" : item.severity === "中" ? "status-amber" : "status-blue"}">${item.severity}风险</span></td><td><div class="project-progress"><div class="mini-progress"><i style="width:${item.progress}%" class="${item.progress < 60 ? "danger" : item.progress < 85 ? "warn" : ""}"></i></div><strong>${item.progress}%</strong></div></td><td class="mono">${item.due}</td><td><button class="btn btn-secondary btn-sm" data-action="view-finding" data-id="${item.id}">查看</button></td></tr>`).join("")}
                 </tbody>
               </table>
             </div>
@@ -1373,7 +1500,7 @@
                 <thead><tr><th>部门</th><th>考核人数</th><th>自评</th><th>上级评估</th><th>平均分</th><th>校准</th></tr></thead>
                 <tbody>
                   ${depts.map((d, i) => `<tr>
-                    <td><div class="cell-primary"><span class="avatar avatar-md ${TONES[i]}">${d[0][0]}</span><strong>${d[0]}</strong></div></td>
+                    <td><div class="cell-primary"><strong>${d[0]}</strong></div></td>
                     <td class="mono">${d[1].toLocaleString("zh-CN")}</td>
                     <td class="mono">${d[2]}%</td>
                     <td><div class="project-progress"><div class="mini-progress"><i style="width:${d[3]}%;${d[3] < 75 ? "background:var(--mc-red)" : ""}"></i></div><strong>${d[3]}%</strong></div></td>
@@ -1464,7 +1591,7 @@
                 <thead><tr><th>课程</th><th>类别</th><th>讲师</th><th>时间</th><th>报名 / 覆盖</th><th>状态</th><th></th></tr></thead>
                 <tbody>
                   ${COURSES.map((c, i) => `<tr class="clickable" data-course="${i}">
-                    <td><div class="cell-primary"><span class="avatar avatar-md ${TONES[i]}"><i class="ti ${["ti-school", "ti-headset", "ti-shield-check", "ti-users", "ti-database", "ti-lock"][i]}"></i></span><strong>${c[0]}</strong></div></td>
+                    <td><div class="cell-primary"><strong>${c[0]}</strong></div></td>
                     <td>${badge(c[1], c[1] === "合规必修" ? "amber" : c[1] === "管理" ? "blue" : "gray")}</td>
                     <td>${c[2]}</td><td class="mono">${c[3]}</td>
                     <td><div class="project-progress"><div class="mini-progress"><i style="width:${Math.round(c[4] / c[5] * 100)}%"></i></div><strong>${c[4].toLocaleString("zh-CN")}/${c[5].toLocaleString("zh-CN")}</strong></div></td>
@@ -1577,7 +1704,7 @@
               <table class="mc-table">
                 <thead><tr><th>参保城市</th><th>参保人数</th><th>本月增员 / 减员</th><th>单位缴纳</th><th>个人缴纳</th><th>状态</th></tr></thead>
                 <tbody>
-                  ${[["北京", "3,368", "+78 / −41", "¥4.12M", "¥1.58M", "已申报", "green"], ["上海", "2,876", "+64 / −35", "¥3.76M", "¥1.41M", "已申报", "green"], ["成都", "1,972", "+44 / −21", "¥1.96M", "¥0.79M", "待申报 · 截止 12-31", "amber"]].map((r, i) => `<tr><td><div class="cell-primary"><span class="avatar avatar-md ${TONES[i]}">${r[0][0]}</span><strong>${r[0]}</strong></div></td><td class="mono">${r[1]}</td><td class="mono">${r[2]}</td><td class="mono" style="color:var(--mc-ink);font-weight:600">${r[3]}</td><td class="mono">${r[4]}</td><td>${badge(r[5], r[6])}</td></tr>`).join("")}
+                  ${[["北京", "3,368", "+78 / −41", "¥4.12M", "¥1.58M", "已申报", "green"], ["上海", "2,876", "+64 / −35", "¥3.76M", "¥1.41M", "已申报", "green"], ["成都", "1,972", "+44 / −21", "¥1.96M", "¥0.79M", "待申报 · 截止 12-31", "amber"]].map((r, i) => `<tr><td><div class="cell-primary"><strong>${r[0]}</strong></div></td><td class="mono">${r[1]}</td><td class="mono">${r[2]}</td><td class="mono" style="color:var(--mc-ink);font-weight:600">${r[3]}</td><td class="mono">${r[4]}</td><td>${badge(r[5], r[6])}</td></tr>`).join("")}
                 </tbody>
               </table>
             </div>
@@ -1606,17 +1733,15 @@
     ["绩效结果报表", "ti-chart-bar", "等级分布与得分"]
   ];
   function renderReports() {
-    const active = EMPLOYEES.filter((e) => e.status !== "离职");
-    const tenure = [0, 0, 0, 0];
-    const edu = {};
-    active.forEach((e) => {
-      const y = 2026 - Number(String(e.hireDate).slice(0, 4));
-      tenure[y < 1 ? 0 : y < 3 ? 1 : y < 5 ? 2 : 3]++;
-      edu[e.education] = (edu[e.education] || 0) + 1;
-    });
-    const total = active.length || 1;
-    const pct = (n) => (n / total * 100);
-    const months = [["7 月", 7836, 312, 108], ["8 月", 7912, 286, 98], ["9 月", 7998, 274, 104], ["10 月", 8046, 238, 112], ["11 月", 8128, 258, 94], ["12 月", 8216, 186, 97]];
+    const total = HR_STATS.total;
+    const pct = (n) => pctOf(n, total);
+    const order = (obj, keys) => keys.map((k) => [k, obj[k] || 0]);
+    const tenure = order(HR_STATS.tenure, ["1 年以内", "1–3 年", "3–5 年", "5 年以上"]);
+    const edu = order(HR_STATS.education, ["高中/中专", "大专", "本科", "硕士"]);
+    const ages = order(HR_STATS.age, ["25 岁以下", "25–29 岁", "30–34 岁", "35–39 岁", "40 岁及以上"]);
+    const shades = ["", "#3d74e6", "#6e97ee", "#a3bdf5", "#c9d7f8"];
+    const rows = (list) => barList(list.map((r, i) => [r[0], fmt(r[1]), pct(r[1]), shades[i]]));
+    const months = HR_MONTHLY.slice(6);
     return `
       <div class="page-enter">
         ${pageHead("HR ANALYTICS", "人事报表", "核心人事指标、人员结构分析与常用报表一键导出", `
@@ -1624,32 +1749,40 @@
           <button class="btn btn-primary" data-action="export-report" data-id="0"><i class="ti ti-download"></i>导出花名册</button>
         `)}
         <section class="summary-strip">
-          <div class="summary-cell"><span>在册人数</span><strong>${EMPLOYEES.length.toLocaleString("zh-CN")}</strong><small class="good">半年净增 380 人</small></div>
-          <div class="summary-cell"><span>半年平均离职率</span><strong>1.27%</strong><small class="good">低于行业均值 2.1%</small></div>
-          <div class="summary-cell"><span>人均月人工成本</span><strong>¥6,915</strong><small>含社保公积金与福利</small></div>
-          <div class="summary-cell"><span>人效（营收 / 人）</span><strong>¥1.12 万</strong><small class="good">同比 +6.4%</small></div>
+          <div class="summary-cell"><span>在册人数</span><strong>${EMPLOYEES.length.toLocaleString("zh-CN")}</strong><small class="good">半年净增 ${HR_YEAR.halfNet} 人</small></div>
+          <div class="summary-cell"><span>月均离职率（近 6 月）</span><strong>${HR_YEAR.halfRate.toFixed(2)}%</strong><small class="good">低于行业均值 4.5%</small></div>
+          <div class="summary-cell"><span>人均月人工成本</span><strong>¥${fmt(Math.round(HR_YEAR.payrollTotal / total))}</strong><small>含社保公积金与福利</small></div>
+          <div class="summary-cell"><span>人效（月营收 / 人）</span><strong>¥${(HR_YEAR.revenue / total / 10000).toFixed(2)} 万</strong><small class="good">同比 +6.4%</small></div>
         </section>
 
         <section class="mc-card" style="margin-bottom:16px">
-          <div class="card-head"><div class="card-title"><h2>核心人事指标 · 近 6 个月</h2><p>月末在册、入职、离职与离职率</p></div></div>
+          <div class="card-head"><div class="card-title"><h2>核心人事指标 · 近 6 个月</h2><p>月初在册、入职、离职、月末在册与月离职率 · 离职率 = 离职 ÷ 平均在册</p></div></div>
           <div class="card-body flush" style="overflow-x:auto">
             <table class="mc-table">
-              <thead><tr><th>月份</th><th>月末在册</th><th>入职</th><th>离职</th><th>离职率</th><th>净增</th><th>趋势</th></tr></thead>
+              <thead><tr><th>月份</th><th>月初在册</th><th>入职</th><th>离职</th><th>月末在册</th><th>离职率</th><th>净增</th></tr></thead>
               <tbody>
-                ${months.map((m, i) => { const rate = (m[3] / m[1] * 100); return `<tr><td><strong style="color:var(--mc-ink)">${m[0]}</strong></td><td class="mono">${m[1].toLocaleString("zh-CN")}</td><td class="mono">${m[2]}</td><td class="mono">${m[3]}</td><td class="mono" style="color:${rate > 1.35 ? "var(--mc-red)" : "var(--mc-ink-2)"}">${rate.toFixed(2)}%</td><td class="mono" style="color:var(--mc-ok)">+${m[2] - m[3]}</td><td><div class="mini-progress" style="width:120px"><i style="width:${(m[1] - 7700) / 6}%"></i></div></td></tr>`; }).join("")}
+                ${months.map((m) => `<tr><td><strong style="color:var(--mc-ink)">${m.label}</strong></td><td class="mono">${fmt(m.start)}</td><td class="mono">${m.hires}</td><td class="mono">${m.exits}</td><td class="mono">${fmt(m.headcount)}</td><td class="mono" style="color:${m.rate > 3.1 ? "var(--mc-red)" : "var(--mc-ink-2)"}">${m.rate.toFixed(2)}%</td><td class="mono" style="color:${m.hires >= m.exits ? "var(--mc-ok)" : "var(--mc-red)"}">${m.hires >= m.exits ? "+" : "−"}${Math.abs(m.hires - m.exits)}</td></tr>`).join("")}
               </tbody>
             </table>
           </div>
         </section>
 
-        <section class="content-grid equal">
+        <section class="report-structure">
           <article class="mc-card">
-            <div class="card-head"><div class="card-title"><h2>司龄结构</h2><p>基于员工档案实时计算 · ${total.toLocaleString("zh-CN")} 人</p></div></div>
-            <div class="card-body">${barList([["1 年以内", tenure[0].toLocaleString("zh-CN"), pct(tenure[0])], ["1–3 年", tenure[1].toLocaleString("zh-CN"), pct(tenure[1]), "#3d74e6"], ["3–5 年", tenure[2].toLocaleString("zh-CN"), pct(tenure[2]), "#6e97ee"], ["5 年以上", tenure[3].toLocaleString("zh-CN"), pct(tenure[3]), "#a3bdf5"]])}</div>
+            <div class="card-head"><div class="card-title"><h2>司龄结构</h2><p>一线流动性高，1 年以内占 ${pct(tenure[0][1]).toFixed(1)}%</p></div></div>
+            <div class="card-body">${rows(tenure)}</div>
           </article>
           <article class="mc-card">
-            <div class="card-head"><div class="card-title"><h2>学历结构</h2><p>基于员工档案实时计算</p></div></div>
-            <div class="card-body">${barList(Object.entries(edu).sort((a, b) => b[1] - a[1]).map((e, i) => [e[0], e[1].toLocaleString("zh-CN"), pct(e[1]), ["", "#3d74e6", "#6e97ee", "#a3bdf5", "#a9adb5"][i]]))}</div>
+            <div class="card-head"><div class="card-title"><h2>学历结构</h2><p>大专及以下占 ${pct(edu[0][1] + edu[1][1]).toFixed(1)}%</p></div></div>
+            <div class="card-body">${rows(edu)}</div>
+          </article>
+          <article class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>年龄结构</h2><p>女性 ${pct(HR_STATS.gender["女"] || 0).toFixed(1)}% · 男性 ${pct(HR_STATS.gender["男"] || 0).toFixed(1)}%</p></div></div>
+            <div class="card-body">${rows(ages)}</div>
+          </article>
+          <article class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>离职原因</h2><p>近 6 个月 · 离职面谈 ${fmt(months.reduce((a, m) => a + m.exits, 0))} 人</p></div></div>
+            <div class="card-body">${barList(EXIT_REASONS.map((r, i) => [r[0], r[1].toFixed(1) + "%", r[1] / 30 * 100, shades[Math.min(i, 4)]]))}</div>
           </article>
         </section>
 
@@ -1752,6 +1885,8 @@
             ${page === "approvals" && pendingApprovalCount() ? `<em>${pendingApprovalCount()}</em>` : ""}
           </button>`).join("")}
       </div>`).join("");
+    const active = nav.querySelector(".nav-item.active");
+    if (active) active.scrollIntoView({ block: "nearest" });
   }
 
   function updateTopbar() {
@@ -1869,6 +2004,8 @@
           <div class="info-cell"><span>身份证件</span><strong class="mono">${employee.idNumber}</strong></div>
           <div class="info-cell"><span>出生日期</span><strong class="mono">${employee.birthDate}</strong></div>
           <div class="info-cell"><span>最高学历</span><strong>${employee.education}</strong></div>
+          <div class="info-cell"><span>性别 / 年龄</span><strong>${employee.gender || "—"} · ${employee.age || "—"} 岁</strong></div>
+          <div class="info-cell"><span>职级</span><strong class="mono">${employee.grade || "—"}</strong></div>
         </div>
       </div>
       <div class="drawer-section">
@@ -1883,7 +2020,7 @@
         </div>
       </div>
       <div class="drawer-section">
-        <div class="drawer-section-title"><h3>员工全生命周期</h3><span style="font-size:8.5px;color:var(--mc-muted)">关键事件</span></div>
+        <div class="drawer-section-title"><h3>员工全生命周期</h3><span style="font-size:11px;color:var(--mc-muted)">关键事件</span></div>
         <div class="lifecycle">
           <div class="life-item latest"><span class="life-dot"></span><div class="life-copy"><strong>当前岗位与项目安排</strong><small>${employee.position} · ${project ? project.name : employee.department}</small></div></div>
           <div class="life-item"><span class="life-dot"></span><div class="life-copy"><strong>完成试用期转正</strong><small>${employee.status === "试用期" ? "试用期进行中，预计 2027-03-28 前完成" : "考核通过，劳动合同与人事档案已归档"}</small></div></div>
@@ -1894,8 +2031,8 @@
         <div class="drawer-section-title"><h3>合同与证照</h3>${employee.status === "试用期" ? '<span class="status-badge status-blue">试用期</span>' : '<span class="status-badge status-green">合同有效</span>'}</div>
         <div class="info-grid">
           <div class="info-cell"><span>合同类型</span><strong>${employee.type === "全职" ? "固定期限劳动合同" : employee.type === "实习" ? "实习协议" : "劳务 / 项目协议"}</strong></div>
-          <div class="info-cell"><span>合同期限</span><strong class="mono">${employee.hireDate} 至 ${Number(employee.hireDate.slice(0, 4)) + 3 > 2026 ? Number(employee.hireDate.slice(0, 4)) + 3 : 2029}${employee.hireDate.slice(4)}</strong></div>
-          <div class="info-cell"><span>社保公积金</span><strong>${employee.region.replace("运营中心", "")} · 正常缴纳</strong></div>
+          <div class="info-cell"><span>合同期限</span><strong class="mono">${employee.hireDate} 至 ${employee.contractEnd || "—"}</strong></div>
+          <div class="info-cell"><span>社保公积金</span><strong>${employee.socialCity || employee.region.replace("运营中心", "")} · ${employee.status === "试用期" ? "入职当月起缴" : "正常缴纳"}</strong></div>
           <div class="info-cell"><span>上岗证书</span><strong>${employee.deptIndex === 8 ? "内容审核员上岗证 · 有效" : "岗位培训合格证 · 有效"}</strong></div>
         </div>
       </div>
@@ -1910,7 +2047,7 @@
       </div>
       <div class="drawer-section" style="background:#fafafb">
         <div class="drawer-section-title"><h3>演示档案</h3></div>
-        <p style="margin:0;color:var(--mc-muted);font-size:9.5px;line-height:1.7">本页姓名、证件、联系方式与薪酬均为系统生成的虚构演示数据。正式上线后需按岗位权限对敏感字段进行脱敏和访问审计。</p>
+        <p style="margin:0;color:var(--mc-muted);font-size:12px;line-height:1.7">本页姓名、证件、联系方式与薪酬均为系统生成的虚构演示数据。正式上线后需按岗位权限对敏感字段进行脱敏和访问审计。</p>
       </div>`);
   }
 
@@ -1926,7 +2063,7 @@
         <div><h2>${project.name}</h2><p>${project.code} · ${project.type} · ${project.client}</p><div class="drawer-profile-tags"><span class="status-badge ${project.risk === "正常" ? "status-green" : "status-amber"}">${project.risk}</span><span class="status-badge status-blue">${project.region}</span></div></div>
       </div>
       <div class="drawer-section">
-        <div class="drawer-section-title"><h3>本月交付摘要</h3><span class="mono" style="font-size:9px;color:var(--mc-muted)">2026 年 12 月</span></div>
+        <div class="drawer-section-title"><h3>本月交付摘要</h3><span class="mono" style="font-size:11.5px;color:var(--mc-muted)">2026 年 12 月</span></div>
         <div class="info-grid">
           <div class="info-cell"><span>在岗人数</span><strong class="mono">${employeeCount.toLocaleString()} 人</strong></div>
           <div class="info-cell"><span>计划编制</span><strong class="mono">${project.planned.toLocaleString()} 人</strong></div>
@@ -1946,7 +2083,7 @@
       </div>
       <div class="drawer-section" style="background:#fafafb">
         <div class="drawer-section-title"><h3>人员补齐建议</h3></div>
-        <p style="margin:0;color:var(--mc-muted);font-size:9.5px;line-height:1.7">当前岗位缺口 ${project.planned - project.actual} 人。建议优先从同类型储备人才池补员，并将缺口拆解为班次和技能要求后交由招聘中心执行。</p>
+        <p style="margin:0;color:var(--mc-muted);font-size:12px;line-height:1.7">当前岗位缺口 ${project.planned - project.actual} 人。建议优先从同类型储备人才池补员，并将缺口拆解为班次和技能要求后交由招聘中心执行。</p>
       </div>`);
   }
 
@@ -1971,7 +2108,7 @@
       </div>
       <div class="drawer-section">
         <div class="drawer-section-title"><h3>整改要求</h3></div>
-        <p style="margin:0;color:var(--mc-ink-2);font-size:10px;line-height:1.85">完善关键操作复核机制，明确申请、审批与执行岗位职责；补充系统权限控制，并将整改前后证据上传至审计事项。内审部确认控制持续有效后方可关闭事项。</p>
+        <p style="margin:0;color:var(--mc-ink-2);font-size:12px;line-height:1.85">完善关键操作复核机制，明确申请、审批与执行岗位职责；补充系统权限控制，并将整改前后证据上传至审计事项。内审部确认控制持续有效后方可关闭事项。</p>
       </div>
       <div class="drawer-section" style="background:#fafafb">
         <div class="drawer-section-title"><h3>审计留痕</h3></div>
@@ -2169,12 +2306,8 @@
         break;
       case "export-payroll":
         exportGenericCsv("美宸人力-薪酬汇总-2026-12-演示.csv", [
-          ["核算单元", "核算人数", "基本薪酬", "绩效与奖金", "加班与补贴", "合计"],
-          ["呼叫中心事业部", 2964, "13.46M", "2.18M", "1.26M", "16.90M"],
-          ["电商客服事业部", 1712, "8.62M", "1.74M", "0.84M", "11.20M"],
-          ["内容审核事业部", 1486, "7.58M", "1.12M", "0.92M", "9.62M"],
-          ["数据服务事业部", 1248, "7.24M", "1.28M", "0.56M", "9.08M"],
-          ["集团职能中心", 396, "6.86M", "1.42M", "0.64M", "8.92M"]
+          ["核算单元", "在册人数", "基本薪酬", "绩效与奖金", "加班与补贴", "单位社保公积金", "人工成本合计"],
+          ...PAYROLL_UNITS.map((u) => [u.name, u.count, M(u.base), M(u.bonus), M(u.overtime), M(u.social), M(u.total)])
         ], "薪酬汇总表已导出");
         break;
       case "advance-payroll":
