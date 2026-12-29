@@ -381,40 +381,30 @@
 
     return `
       <div class="page-enter">
-        ${pageHead(
-          "PEOPLE OPERATIONS",
-          `${greeting}，${state.role.name}`,
-          "2026 年 12 月 28 日 · 集团人力运营、项目交付与经营风险总览",
-          `
-            <button class="btn btn-secondary" data-action="export-brief"><i class="ti ti-download"></i>导出经营简报</button>
-            <button class="btn btn-primary" data-action="open-add-employee"><i class="ti ti-user-plus"></i>新增人员</button>
-          `
-        )}
-
-        <section class="kpi-grid">
-          <article class="kpi-card accent">
-            <div class="kpi-top"><span class="kpi-label">集团在册人数</span><span class="kpi-icon"><i class="ti ti-users"></i></span></div>
-            <div class="kpi-value">${total.toLocaleString("zh-CN")}<small>人</small></div>
-            <div class="kpi-bottom"><span>较上月净增 42 人</span><span class="trend up"><i class="ti ti-arrow-up-right"></i>0.51%</span></div>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-top"><span class="kpi-label">项目人员到岗率</span><span class="kpi-icon"><i class="ti ti-briefcase-check"></i></span></div>
-            <div class="kpi-value">${coverage}<small>%</small></div>
-            <div class="kpi-bottom"><span>缺口 ${planned - actual} 人 · 目标 96.0%</span><span class="trend down"><i class="ti ti-minus"></i>0.6pt</span></div>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-top"><span class="kpi-label">本月综合出勤率</span><span class="kpi-icon"><i class="ti ti-clock-hour-4"></i></span></div>
-            <div class="kpi-value">97.18<small>%</small></div>
-            <div class="kpi-bottom"><span>异常待处理 46 条</span><span class="trend up"><i class="ti ti-arrow-up-right"></i>0.36pt</span></div>
-          </article>
-          <article class="kpi-card">
-            <div class="kpi-top"><span class="kpi-label">本月人工成本</span><span class="kpi-icon"><i class="ti ti-wallet"></i></span></div>
-            <div class="kpi-value">¥56.82<small>百万</small></div>
-            <div class="kpi-bottom"><span>预算执行率 96.4%</span><span class="trend flat"><i class="ti ti-point"></i>预算内</span></div>
-          </article>
+        <section class="mc-hero">
+          <div class="mc-hero-inner">
+            <div class="mc-hero-top">
+              <div class="mc-hero-copy">
+                <div class="mc-hero-live"><i></i>实时 · 2026 年 12 月 28 日 · 数据更新于 2 分钟前</div>
+                <h1>经营总览</h1>
+                <p class="mc-hero-lead">本月集团在册 <u>${total.toLocaleString("zh-CN")} 人</u>，项目到岗率 <u>${coverage}%</u>，低于 96% 目标，仍有 <u>${(planned - actual).toLocaleString("zh-CN")} 人</u>缺口待补齐；人工成本在预算内。</p>
+              </div>
+              <div class="page-actions">
+                <button class="btn btn-secondary" data-action="export-brief"><i class="ti ti-download"></i>导出经营简报</button>
+                <button class="btn btn-primary" data-action="open-add-employee"><i class="ti ti-user-plus"></i>新增人员</button>
+              </div>
+            </div>
+            <div class="mc-hero-kpis">
+              <div class="mc-kpi"><span class="mc-kpi-label">集团在册人数</span><div class="mc-kpi-value" data-count="${total}" data-decimals="0">${total.toLocaleString("zh-CN")}<small>人</small></div><div class="mc-kpi-foot"><span class="mc-kpi-delta">↑ 0.51%</span>较上月净增 42 人</div></div>
+              <div class="mc-kpi"><span class="mc-kpi-label">项目人员到岗率</span><div class="mc-kpi-value" data-count="${coverage}" data-decimals="1">${coverage}<small>%</small></div><div class="mc-kpi-foot"><span class="mc-kpi-delta is-alert">↓ 0.6pt</span>缺口 ${planned - actual} 人</div></div>
+              <div class="mc-kpi"><span class="mc-kpi-label">本月综合出勤率</span><div class="mc-kpi-value" data-count="97.18" data-decimals="2">97.18<small>%</small></div><div class="mc-kpi-foot"><span class="mc-kpi-delta">↑ 0.36pt</span>异常待处理 46 条</div></div>
+              <div class="mc-kpi"><span class="mc-kpi-label">本月人工成本</span><div class="mc-kpi-value" data-count="56.82" data-decimals="2" data-prefix="¥">¥56.82<small>百万</small></div><div class="mc-kpi-foot"><span class="mc-kpi-delta">预算内</span>预算执行率 96.4%</div></div>
+              <div class="mc-kpi"><span class="mc-kpi-label">待审批事项</span><div class="mc-kpi-value" data-count="${pending}" data-decimals="0">${pending}<small>项</small></div><div class="mc-kpi-foot"><span class="mc-kpi-delta">待处理</span>需管理层确认</div></div>
+            </div>
+          </div>
         </section>
 
-        <section class="content-grid wide-left">
+        <section class="content-grid wide-left mc-lift">
           <article class="mc-card">
             <div class="card-head">
               <div class="card-title"><h2>人力规模与交付保障趋势</h2><p>近 12 个月在册人数、项目在岗人数与交付目标覆盖</p></div>
@@ -427,14 +417,14 @@
             <div class="card-body">
               <div class="chart-summary">
                 <div class="chart-main"><strong>${total.toLocaleString("zh-CN")}</strong><span>当前在册 · 全年净增 684 人</span></div>
-                <div class="legend"><span><i style="background:#1e6b56"></i>在册人数</span><span><i style="background:#c6a36f"></i>项目在岗</span></div>
+                <div class="legend"><span><i style="background:#1a56db"></i>在册人数</span><span><i style="background:#a3bdf5"></i>项目在岗</span></div>
               </div>
               <div class="trend-chart">
                 <svg viewBox="0 0 680 190" role="img" aria-label="2026 年人员规模趋势图">
                   <defs>
                     <linearGradient id="areaGreen" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stop-color="#3c9279" stop-opacity=".22"/>
-                      <stop offset="100%" stop-color="#3c9279" stop-opacity=".015"/>
+                      <stop offset="0%" stop-color="#3d74e6" stop-opacity=".22"/>
+                      <stop offset="100%" stop-color="#3d74e6" stop-opacity=".015"/>
                     </linearGradient>
                   </defs>
                   <line class="chart-grid-line" x1="48" y1="24" x2="660" y2="24"/>
@@ -447,10 +437,10 @@
                   <text class="chart-axis-label" x="9" y="160">7.2k</text>
                   <path class="chart-area" d="M52 113 C95 109 112 105 150 102 S219 105 252 89 S322 96 354 84 S421 86 458 69 S524 75 559 57 S622 48 657 35 L657 156 L52 156 Z"/>
                   <path class="chart-line" d="M52 113 C95 109 112 105 150 102 S219 105 252 89 S322 96 354 84 S421 86 458 69 S524 75 559 57 S622 48 657 35"/>
-                  <path class="chart-line" style="stroke:#c6a36f;stroke-width:1.8" d="M52 120 C93 118 118 112 150 107 S215 111 252 98 S324 103 354 91 S425 94 458 79 S523 84 559 68 S621 59 657 46"/>
+                  <path class="chart-line" style="stroke:#a3bdf5;stroke-width:1.8" d="M52 120 C93 118 118 112 150 107 S215 111 252 98 S324 103 354 91 S425 94 458 79 S523 84 559 68 S621 59 657 46"/>
                   <line class="chart-cursor" x1="559" y1="26" x2="559" y2="156"/>
                   <circle class="chart-point" cx="559" cy="57" r="4.5"/>
-                  <rect x="523" y="24" width="72" height="24" rx="5" fill="#173a30"/>
+                  <rect x="523" y="24" width="72" height="24" rx="5" fill="#0a2a6e"/>
                   <text x="559" y="40" fill="#fff" font-size="10" text-anchor="middle">11月 · 8,128</text>
                   ${["1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"].map((m, i) => `<text class="chart-axis-label" x="${52 + i * 55}" y="177" text-anchor="middle">${m}</text>`).join("")}
                 </svg>
@@ -501,9 +491,9 @@
                 <div class="donut-wrap">
                   <div class="donut"><div class="donut-center"><strong>${total.toLocaleString("zh-CN")}</strong><small>在册人员</small></div></div>
                   <div class="region-list">
-                    <div><div class="region-item-top"><span><i style="background:#1c5545"></i>华北运营中心</span><strong>41.0%</strong></div><div class="mini-progress"><i style="width:41%;background:#1c5545"></i></div></div>
-                    <div><div class="region-item-top"><span><i style="background:#c6a36f"></i>华东运营中心</span><strong>35.0%</strong></div><div class="mini-progress"><i style="width:35%;background:#c6a36f"></i></div></div>
-                    <div><div class="region-item-top"><span><i style="background:#708b98"></i>西南运营中心</span><strong>24.0%</strong></div><div class="mini-progress"><i style="width:24%;background:#708b98"></i></div></div>
+                    <div><div class="region-item-top"><span><i style="background:#1a56db"></i>华北运营中心</span><strong>41.0%</strong></div><div class="mini-progress"><i style="width:41%;background:#1a56db"></i></div></div>
+                    <div><div class="region-item-top"><span><i style="background:#a3bdf5"></i>华东运营中心</span><strong>35.0%</strong></div><div class="mini-progress"><i style="width:35%;background:#a3bdf5"></i></div></div>
+                    <div><div class="region-item-top"><span><i style="background:#6e97ee"></i>西南运营中心</span><strong>24.0%</strong></div><div class="mini-progress"><i style="width:24%;background:#6e97ee"></i></div></div>
                   </div>
                 </div>
               </div>
@@ -537,9 +527,9 @@
             <div class="card-body">
               <div class="region-list">
                 <div><div class="region-item-top"><span>全职员工</span><strong>64.0% · 5,258 人</strong></div><div class="mini-progress"><i style="width:64%"></i></div></div>
-                <div><div class="region-item-top"><span>项目制用工</span><strong>27.0% · 2,218 人</strong></div><div class="mini-progress"><i style="width:27%;background:#c6a36f"></i></div></div>
-                <div><div class="region-item-top"><span>非全日制</span><strong>5.5% · 452 人</strong></div><div class="mini-progress"><i style="width:5.5%;background:#708b98"></i></div></div>
-                <div><div class="region-item-top"><span>实习与外包协作</span><strong>3.5% · 288 人</strong></div><div class="mini-progress"><i style="width:3.5%;background:#8f6e6a"></i></div></div>
+                <div><div class="region-item-top"><span>项目制用工</span><strong>27.0% · 2,218 人</strong></div><div class="mini-progress"><i style="width:27%;background:#a3bdf5"></i></div></div>
+                <div><div class="region-item-top"><span>非全日制</span><strong>5.5% · 452 人</strong></div><div class="mini-progress"><i style="width:5.5%;background:#6e97ee"></i></div></div>
+                <div><div class="region-item-top"><span>实习与外包协作</span><strong>3.5% · 288 人</strong></div><div class="mini-progress"><i style="width:3.5%;background:#a9adb5"></i></div></div>
               </div>
             </div>
           </article>
@@ -582,7 +572,7 @@
         <section class="org-overview">
           <article class="org-lead-card">
             <span class="org-lead-label">集团经营管理责任人</span>
-            <div class="org-lead-person"><span class="avatar avatar-lg" style="background:#d8bd8f;color:#17352d;border-radius:12px">顾</span><div><strong>顾承岳</strong><small>集团总经理 · 总经办</small></div></div>
+            <div class="org-lead-person"><span class="avatar avatar-lg" style="background:#dbe6fd;color:#0a2a6e;border-radius:12px">顾</span><div><strong>顾承岳</strong><small>集团总经理 · 总经办</small></div></div>
             <p class="org-lead-quote">以客户交付为中心，建立“集团管控—事业部经营—项目交付—班组执行”的四级责任体系。</p>
           </article>
           <div class="org-metrics">
@@ -629,7 +619,7 @@
                   ["ti-shield-check", "内审 / 内控 / 调查", "纪明远 · 温衡", "amber"],
                   ["ti-route", "PMO / 劳动力规划", "陆景行 · 陈望舒", ""],
                   ["ti-headset", "项目经理 / 班组长 / 质检", "10 名项目经理到岗", "blue"]
-                ].map((item) => `<div class="todo-item"><span class="todo-icon ${item[3]}"><i class="ti ${item[0]}"></i></span><div class="todo-copy"><strong>${item[1]}</strong><small>${item[2]}</small></div><i class="ti ti-circle-check" style="color:#2c8a70;font-size:16px"></i></div>`).join("")}
+                ].map((item) => `<div class="todo-item"><span class="todo-icon ${item[3]}"><i class="ti ${item[0]}"></i></span><div class="todo-copy"><strong>${item[1]}</strong><small>${item[2]}</small></div><i class="ti ti-circle-check" style="color:#3d74e6;font-size:16px"></i></div>`).join("")}
               </div>
             </div>
           </aside>
@@ -651,9 +641,9 @@
             <div class="card-head"><div class="card-title"><h2>运营中心配置</h2><p>区域负责人及在册分布</p></div></div>
             <div class="card-body">
               <div class="region-list" style="gap:19px">
-                <div><div class="region-item-top"><span><strong>华北运营中心</strong> · 负责人 贺闻川</span><strong>3,368 人</strong></div><div class="mini-progress"><i style="width:100%;background:#1c5545"></i></div></div>
-                <div><div class="region-item-top"><span><strong>华东运营中心</strong> · 负责人 罗星野</span><strong>2,876 人</strong></div><div class="mini-progress"><i style="width:85%;background:#c6a36f"></i></div></div>
-                <div><div class="region-item-top"><span><strong>西南运营中心</strong> · 负责人 秦砚秋</span><strong>1,972 人</strong></div><div class="mini-progress"><i style="width:59%;background:#708b98"></i></div></div>
+                <div><div class="region-item-top"><span><strong>华北运营中心</strong> · 负责人 贺闻川</span><strong>3,368 人</strong></div><div class="mini-progress"><i style="width:100%;background:#1a56db"></i></div></div>
+                <div><div class="region-item-top"><span><strong>华东运营中心</strong> · 负责人 罗星野</span><strong>2,876 人</strong></div><div class="mini-progress"><i style="width:85%;background:#a3bdf5"></i></div></div>
+                <div><div class="region-item-top"><span><strong>西南运营中心</strong> · 负责人 秦砚秋</span><strong>1,972 人</strong></div><div class="mini-progress"><i style="width:59%;background:#6e97ee"></i></div></div>
               </div>
               <div class="formula-band" style="margin-top:20px"><span>区域治理原则</span><strong>业务线负责交付</strong><i>+</i><strong>区域负责现场保障</strong><i>+</i><strong>职能中心统一标准</strong></div>
             </div>
@@ -720,7 +710,7 @@
                     <td><strong style="display:block;color:var(--mc-ink);font-size:9.5px;font-weight:550">${employee.department}</strong><small style="color:var(--mc-muted);font-size:8.5px">${employee.project === "集团职能" ? employee.project : PROJECTS.find((p) => p.code === employee.project)?.name || employee.project}</small></td>
                     <td>${employee.position}</td><td>${employee.region.replace("运营中心", "")}</td><td>${employee.type}</td><td class="mono">${employee.hireDate}</td>
                     <td><span class="status-badge ${employee.status === "在职" ? "status-green" : employee.status === "试用期" ? "status-blue" : employee.status === "休假" ? "status-amber" : "status-red"}">${employee.status}</span></td>
-                    <td><i class="ti ti-chevron-right" style="color:#a3a9a6"></i></td>
+                    <td><i class="ti ti-chevron-right" style="color:#a3a4a9"></i></td>
                   </tr>`;
                 }).join("")}
               </tbody>
@@ -768,8 +758,8 @@
               <div class="pipeline-stage"><span>有效简历</span><strong>428</strong><div class="mini-progress"><i style="width:100%"></i></div></div>
               <div class="pipeline-stage"><span>电话初筛</span><strong>286</strong><div class="mini-progress"><i style="width:67%"></i></div></div>
               <div class="pipeline-stage"><span>安排面试</span><strong>219</strong><div class="mini-progress"><i style="width:51%"></i></div></div>
-              <div class="pipeline-stage"><span>通过录用</span><strong>207</strong><div class="mini-progress"><i style="width:48%;background:#c6a36f"></i></div></div>
-              <div class="pipeline-stage"><span>实际到岗</span><strong>186</strong><div class="mini-progress"><i style="width:43%;background:#1c5545"></i></div></div>
+              <div class="pipeline-stage"><span>通过录用</span><strong>207</strong><div class="mini-progress"><i style="width:48%;background:#a3bdf5"></i></div></div>
+              <div class="pipeline-stage"><span>实际到岗</span><strong>186</strong><div class="mini-progress"><i style="width:43%;background:#1a56db"></i></div></div>
             </div>
           </div>
         </section>
@@ -781,7 +771,7 @@
               <table class="mc-table">
                 <thead><tr><th>招聘岗位 / 需求</th><th>用人部门</th><th>缺口</th><th>到岗进度</th><th>招聘负责人</th><th>状态</th><th></th></tr></thead>
                 <tbody>
-                  ${vacancies.map((v, i) => `<tr class="clickable" data-action="schedule-interviews"><td><div class="cell-primary"><span class="avatar avatar-md ${["avatar-teal","avatar-plum","avatar-gold","avatar-blue","avatar-green","avatar-slate"][i]}">${v[0][0]}</span><span><strong>${v[0]}</strong><small>${v[2]}</small></span></div></td><td>${v[1]}</td><td class="mono" style="color:${v[3] > 20 ? "var(--mc-red)" : "var(--mc-ink)"};font-weight:600">${v[3]}</td><td><div class="project-progress"><div class="mini-progress"><i style="width:${Math.round((v[4]/(v[3]+v[4]))*100)}%"></i></div><strong>${v[4]}/${v[3]+v[4]}</strong></div></td><td>${v[5]}</td><td><span class="status-badge ${v[6] === "紧缺" ? "status-red" : v[6] === "即将关闭" ? "status-green" : v[6] === "关注" ? "status-amber" : "status-blue"}">${v[6]}</span></td><td><i class="ti ti-chevron-right" style="color:#a3a9a6"></i></td></tr>`).join("")}
+                  ${vacancies.map((v, i) => `<tr class="clickable" data-action="schedule-interviews"><td><div class="cell-primary"><span class="avatar avatar-md ${["avatar-teal","avatar-plum","avatar-gold","avatar-blue","avatar-green","avatar-slate"][i]}">${v[0][0]}</span><span><strong>${v[0]}</strong><small>${v[2]}</small></span></div></td><td>${v[1]}</td><td class="mono" style="color:${v[3] > 20 ? "var(--mc-red)" : "var(--mc-ink)"};font-weight:600">${v[3]}</td><td><div class="project-progress"><div class="mini-progress"><i style="width:${Math.round((v[4]/(v[3]+v[4]))*100)}%"></i></div><strong>${v[4]}/${v[3]+v[4]}</strong></div></td><td>${v[5]}</td><td><span class="status-badge ${v[6] === "紧缺" ? "status-red" : v[6] === "即将关闭" ? "status-green" : v[6] === "关注" ? "status-amber" : "status-blue"}">${v[6]}</span></td><td><i class="ti ti-chevron-right" style="color:#a3a4a9"></i></td></tr>`).join("")}
                 </tbody>
               </table>
             </div>
@@ -867,7 +857,7 @@
               <tbody>${rows}</tbody>
             </table>
           </div>
-          <div class="table-meta"><div class="legend"><span><i style="background:#1e6b56"></i>早班 08:00–16:00</span><span><i style="background:#4a7186"></i>日班 09:00–18:00</span><span><i style="background:#6a5c7b"></i>夜班 20:00–05:00</span><span><i style="background:#d8d9d5"></i>休息</span></div><span>排班工时已按项目规则校验</span></div>
+          <div class="table-meta"><div class="legend"><span><i style="background:#1a56db"></i>早班 08:00–16:00</span><span><i style="background:#6e97ee"></i>日班 09:00–18:00</span><span><i style="background:#0a2a6e"></i>夜班 20:00–05:00</span><span><i style="background:#d5d6d9"></i>休息</span></div><span>排班工时已按项目规则校验</span></div>
         </section>
 
         <section class="content-grid wide-left">
@@ -882,9 +872,9 @@
             <div class="card-body">
               <div class="region-list">
                 <div><div class="region-item-top"><span>早班 08:00–16:00</span><strong>2,684 人</strong></div><div class="mini-progress"><i style="width:82%"></i></div></div>
-                <div><div class="region-item-top"><span>日班 09:00–18:00</span><strong>3,142 人</strong></div><div class="mini-progress"><i style="width:96%;background:#4a7186"></i></div></div>
-                <div><div class="region-item-top"><span>夜班 20:00–05:00</span><strong>1,248 人</strong></div><div class="mini-progress"><i style="width:38%;background:#6a5c7b"></i></div></div>
-                <div><div class="region-item-top"><span>非全日制 / 弹性班</span><strong>620 人</strong></div><div class="mini-progress"><i style="width:19%;background:#c6a36f"></i></div></div>
+                <div><div class="region-item-top"><span>日班 09:00–18:00</span><strong>3,142 人</strong></div><div class="mini-progress"><i style="width:96%;background:#6e97ee"></i></div></div>
+                <div><div class="region-item-top"><span>夜班 20:00–05:00</span><strong>1,248 人</strong></div><div class="mini-progress"><i style="width:38%;background:#0a2a6e"></i></div></div>
+                <div><div class="region-item-top"><span>非全日制 / 弹性班</span><strong>620 人</strong></div><div class="mini-progress"><i style="width:19%;background:#a3bdf5"></i></div></div>
               </div>
             </div>
           </aside>
@@ -987,9 +977,9 @@
               <div class="card-head"><div class="card-title"><h2>核算规则校验</h2><p>本月 36 项规则全部通过</p></div><span class="status-badge status-green">校验通过</span></div>
               <div class="card-body" style="padding-top:4px">
                 <div class="todo-list">
-                  <div class="todo-item"><span class="todo-icon"><i class="ti ti-calendar-check"></i></span><div class="todo-copy"><strong>考勤与休假数据已锁定</strong><small>12 个项目 · 8,216 人</small></div><i class="ti ti-circle-check" style="color:#2c8a70;font-size:16px"></i></div>
-                  <div class="todo-item"><span class="todo-icon blue"><i class="ti ti-target-arrow"></i></span><div class="todo-copy"><strong>项目绩效系数已确认</strong><small>10 个项目经理提交完毕</small></div><i class="ti ti-circle-check" style="color:#2c8a70;font-size:16px"></i></div>
-                  <div class="todo-item"><span class="todo-icon amber"><i class="ti ti-calculator"></i></span><div class="todo-copy"><strong>个税与社保规则版本</strong><small>2026-12 · 生效中</small></div><i class="ti ti-circle-check" style="color:#2c8a70;font-size:16px"></i></div>
+                  <div class="todo-item"><span class="todo-icon"><i class="ti ti-calendar-check"></i></span><div class="todo-copy"><strong>考勤与休假数据已锁定</strong><small>12 个项目 · 8,216 人</small></div><i class="ti ti-circle-check" style="color:#3d74e6;font-size:16px"></i></div>
+                  <div class="todo-item"><span class="todo-icon blue"><i class="ti ti-target-arrow"></i></span><div class="todo-copy"><strong>项目绩效系数已确认</strong><small>10 个项目经理提交完毕</small></div><i class="ti ti-circle-check" style="color:#3d74e6;font-size:16px"></i></div>
+                  <div class="todo-item"><span class="todo-icon amber"><i class="ti ti-calculator"></i></span><div class="todo-copy"><strong>个税与社保规则版本</strong><small>2026-12 · 生效中</small></div><i class="ti ti-circle-check" style="color:#3d74e6;font-size:16px"></i></div>
                 </div>
               </div>
             </article>
@@ -1177,9 +1167,9 @@
               <div class="card-head"><div class="card-title"><h2>风险事项趋势</h2><p>近 6 个月开放事项变化</p></div></div>
               <div class="card-body">
                 <div class="region-list">
-                  <div><div class="region-item-top"><span>高风险事项</span><strong>2 项</strong></div><div class="mini-progress"><i style="width:28%;background:#b9574f"></i></div></div>
-                  <div><div class="region-item-top"><span>中风险事项</span><strong>2 项</strong></div><div class="mini-progress"><i style="width:44%;background:#b47b2f"></i></div></div>
-                  <div><div class="region-item-top"><span>低风险事项</span><strong>1 项</strong></div><div class="mini-progress"><i style="width:18%;background:#4a6f85"></i></div></div>
+                  <div><div class="region-item-top"><span>高风险事项</span><strong>2 项</strong></div><div class="mini-progress"><i style="width:28%;background:#d92d3a"></i></div></div>
+                  <div><div class="region-item-top"><span>中风险事项</span><strong>2 项</strong></div><div class="mini-progress"><i style="width:44%;background:#c27a0e"></i></div></div>
+                  <div><div class="region-item-top"><span>低风险事项</span><strong>1 项</strong></div><div class="mini-progress"><i style="width:18%;background:#6e97ee"></i></div></div>
                 </div>
               </div>
             </article>
@@ -1246,6 +1236,32 @@
     buildNavigation();
     updateTopbar();
     document.title = `${PAGE_META[state.page].label} · 美宸人力`;
+    if (lastAnimatedPage !== state.page) animateHeroNumbers(content);
+    lastAnimatedPage = state.page;
+  }
+
+  let lastAnimatedPage = null;
+
+  function animateHeroNumbers(root) {
+    const nodes = root.querySelectorAll(".mc-kpi-value[data-count]");
+    if (!nodes.length || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    nodes.forEach((node) => {
+      const target = parseFloat(node.dataset.count);
+      const decimals = Number(node.dataset.decimals || 0);
+      const prefix = node.dataset.prefix || "";
+      const unit = node.querySelector("small");
+      const unitHtml = unit ? unit.outerHTML : "";
+      const start = performance.now();
+      const duration = 1200;
+      const tick = (now) => {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const value = (target * eased).toLocaleString("zh-CN", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+        node.innerHTML = prefix + value + unitHtml;
+        if (t < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
   }
 
   function navigate(page) {
@@ -1340,7 +1356,7 @@
           <div class="life-item"><span class="life-dot"></span><div class="life-copy"><strong>完成入职办理</strong><small class="mono">${latestDate} · 合同、证照与岗位培训已完成</small></div></div>
         </div>
       </div>
-      <div class="drawer-section" style="background:#faf9f6">
+      <div class="drawer-section" style="background:#fafafb">
         <div class="drawer-section-title"><h3>演示档案</h3></div>
         <p style="margin:0;color:var(--mc-muted);font-size:9.5px;line-height:1.7">本页姓名、证件、联系方式与薪酬均为系统生成的虚构演示数据。正式上线后需按岗位权限对敏感字段进行脱敏和访问审计。</p>
       </div>`);
@@ -1376,7 +1392,7 @@
           <div class="todo-item"><span class="avatar avatar-md avatar-blue">${avatarInitial(project.lead)}</span><div class="todo-copy"><strong>${project.lead}</strong><small>运营主管 · 负责班组、产能与质量辅导</small></div><span class="status-badge status-green">在岗</span></div>
         </div>
       </div>
-      <div class="drawer-section" style="background:#faf9f6">
+      <div class="drawer-section" style="background:#fafafb">
         <div class="drawer-section-title"><h3>人员补齐建议</h3></div>
         <p style="margin:0;color:var(--mc-muted);font-size:9.5px;line-height:1.7">当前岗位缺口 ${project.planned - project.actual} 人。建议优先从同类型储备人才池补员，并将缺口拆解为班次和技能要求后交由招聘中心执行。</p>
       </div>`);
@@ -1405,7 +1421,7 @@
         <div class="drawer-section-title"><h3>整改要求</h3></div>
         <p style="margin:0;color:var(--mc-ink-2);font-size:10px;line-height:1.85">完善关键操作复核机制，明确申请、审批与执行岗位职责；补充系统权限控制，并将整改前后证据上传至审计事项。内审部确认控制持续有效后方可关闭事项。</p>
       </div>
-      <div class="drawer-section" style="background:#faf9f6">
+      <div class="drawer-section" style="background:#fafafb">
         <div class="drawer-section-title"><h3>审计留痕</h3></div>
         <div class="lifecycle">
           <div class="life-item latest"><span class="life-dot"></span><div class="life-copy"><strong>提交整改材料</strong><small>${item.owner} · 已上传 3 份附件</small></div></div>
