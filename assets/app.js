@@ -8,7 +8,12 @@
     recruitment: { label: "招聘与入职", group: "组织人才" },
     scheduling: { label: "排班与考勤", group: "项目运营" },
     projects: { label: "项目交付", group: "项目运营" },
-    payroll: { label: "薪酬与绩效", group: "经营管控" },
+    payroll: { label: "薪酬核算", group: "薪酬福利" },
+    benefits: { label: "假勤福利", group: "薪酬福利" },
+    relations: { label: "员工关系", group: "组织人才" },
+    performance: { label: "绩效管理", group: "人才发展" },
+    training: { label: "培训发展", group: "人才发展" },
+    reports: { label: "人事报表", group: "经营管控" },
     finance: { label: "财务结算", group: "经营管控" },
     approvals: { label: "审批中心", group: "经营管控" },
     audit: { label: "内审与风控", group: "经营管控" }
@@ -16,9 +21,11 @@
 
   const NAV_GROUPS = [
     { label: "工作台", items: ["dashboard"] },
-    { label: "组织人才", items: ["organization", "employees", "recruitment"] },
+    { label: "组织人才", items: ["organization", "employees", "recruitment", "relations"] },
+    { label: "人才发展", items: ["performance", "training"] },
     { label: "项目运营", items: ["scheduling", "projects"] },
-    { label: "经营管控", items: ["payroll", "finance", "approvals", "audit"] }
+    { label: "薪酬福利", items: ["payroll", "benefits"] },
+    { label: "经营管控", items: ["finance", "approvals", "audit", "reports"] }
   ];
 
   const NAV_ICONS = {
@@ -31,7 +38,12 @@
     payroll: "ti-wallet",
     finance: "ti-receipt-yen",
     approvals: "ti-checks",
-    audit: "ti-shield-check"
+    audit: "ti-shield-check",
+    relations: "ti-arrows-exchange",
+    performance: "ti-chart-bar",
+    training: "ti-school",
+    benefits: "ti-beach",
+    reports: "ti-report-analytics"
   };
 
   const ROLES = [
@@ -534,6 +546,7 @@
             </div>
           </article>
         </section>
+        ${dashboardExtras()}
       </div>`;
   }
 
@@ -931,7 +944,7 @@
     ];
     return `
       <div class="page-enter">
-        ${pageHead("PAYROLL & PERFORMANCE", "薪酬与绩效", "融合考勤、项目绩效与薪酬规则，按月完成核算、复核和发放", `
+        ${pageHead("PAYROLL", "薪酬核算", "融合考勤、项目绩效与薪酬规则，按月完成核算、复核和发放", `
           <button class="btn btn-secondary" data-action="export-payroll"><i class="ti ti-file-spreadsheet"></i>薪酬汇总表</button>
           ${stage < 5 ? `<button class="btn btn-primary" data-action="advance-payroll"><i class="ti ti-send"></i>${stage === 3 ? "发起财务复核" : "提交发放审批"}</button>` : `<span class="status-badge status-green">已提交发放审批</span>`}
         `)}
@@ -1193,7 +1206,528 @@
       </div>`;
   }
 
+  /* ===================== 扩展模块：员工关系 / 绩效 / 培训 / 假勤福利 / 人事报表 ===================== */
+  const EXTRA_KEY = "mc_hr_demo_extra_v1";
+  const extra = Object.assign({ moves: {}, contracts: {}, leaves: {}, reviews: {}, certs: {} }, JSON.parse(localStorage.getItem(EXTRA_KEY) || "{}"));
+  function saveExtra() { localStorage.setItem(EXTRA_KEY, JSON.stringify(extra)); }
+
+  const TONES = ["avatar-green", "avatar-blue", "avatar-gold", "avatar-plum", "avatar-teal", "avatar-slate"];
+  function person(i) { const e = EMPLOYEES[i % EMPLOYEES.length]; return { ...e, index: i % EMPLOYEES.length }; }
+  function personCell(i, sub) {
+    const p = person(i);
+    return `<div class="cell-primary" data-employee="${p.index}" style="cursor:pointer"><span class="avatar avatar-md ${p.avatarTone || TONES[i % 6]}">${avatarInitial(p.name)}</span><span><strong>${escapeHtml(p.name)}</strong><small>${escapeHtml(sub || p.id + " · " + p.position)}</small></span></div>`;
+  }
+  function barList(rows) {
+    return `<div class="mc-bars">${rows.map((r) => `
+      <div class="mc-bar-row"><span class="mc-bar-label">${r[0]}</span><div class="mini-progress"><i style="width:${Math.min(100, r[2])}%;${r[3] ? "background:" + r[3] : ""}"></i></div><strong class="mono">${r[1]}</strong></div>`).join("")}</div>`;
+  }
+  function badge(text, tone) { return `<span class="status-badge status-${tone}">${text}</span>`; }
+
+  /* ---------- 员工关系 ---------- */
+  const MOVES = [
+    { id: "HR-M-1228-01", type: "转正", icon: "ti-user-check", who: 1210, dept: "电商客服事业部", detail: "试用期 6 个月届满 · 考核 A", date: "2026-12-30", node: "部门负责人已确认" },
+    { id: "HR-M-1228-02", type: "调岗", icon: "ti-arrows-exchange", who: 1532, dept: "呼叫中心事业部", detail: "客服专员 → 质检专员 · 薪级 P3", date: "2027-01-01", node: "待 HRBP 办理" },
+    { id: "HR-M-1228-03", type: "离职", icon: "ti-user-minus", who: 2207, dept: "内容审核事业部", detail: "个人发展 · 已完成工作交接", date: "2026-12-31", node: "待结算与退工" },
+    { id: "HR-M-1228-04", type: "入职", icon: "ti-user-plus", who: 3105, dept: "数据服务事业部", detail: "数据标注师 · 西南运营中心", date: "2026-12-29", node: "待签署劳动合同" },
+    { id: "HR-M-1228-05", type: "转正", icon: "ti-user-check", who: 2876, dept: "呼叫中心事业部", detail: "试用期 3 个月届满 · 考核 B+", date: "2026-12-31", node: "待员工确认" },
+    { id: "HR-M-1228-06", type: "晋升", icon: "ti-trending-up", who: 1880, dept: "电商客服事业部", detail: "班组长 → 运营主管 · 年度晋升", date: "2027-01-01", node: "待人力资源总监审批" },
+    { id: "HR-M-1228-07", type: "离职", icon: "ti-user-minus", who: 4410, dept: "呼叫中心事业部", detail: "家庭原因 · 申请 12-31 最后工作日", date: "2026-12-31", node: "待离职面谈" }
+  ];
+  const CONTRACTS = [
+    { who: 640, type: "固定期限 · 第 1 次", end: "2027-01-08", days: 10 },
+    { who: 912, type: "固定期限 · 第 2 次", end: "2027-01-12", days: 14 },
+    { who: 1377, type: "劳务协议", end: "2027-01-15", days: 17 },
+    { who: 2045, type: "固定期限 · 第 1 次", end: "2027-01-20", days: 22 },
+    { who: 2561, type: "实习协议", end: "2027-01-24", days: 26 },
+    { who: 3320, type: "固定期限 · 第 2 次", end: "2027-01-27", days: 29 }
+  ];
+
+  function renderRelations() {
+    const moveTone = { 入职: "blue", 转正: "green", 调岗: "gray", 晋升: "blue", 离职: "red" };
+    const doneCount = Object.keys(extra.moves).length;
+    return `
+      <div class="page-enter">
+        ${pageHead("EMPLOYEE RELATIONS", "员工关系", "入转调离全流程办理、劳动合同管理、离职分析与员工关怀", `
+          <button class="btn btn-secondary" data-action="export-relations"><i class="ti ti-download"></i>导出异动月报</button>
+          <button class="btn btn-primary" data-action="new-move"><i class="ti ti-plus"></i>发起人事异动</button>
+        `)}
+        <section class="summary-strip">
+          <div class="summary-cell"><span>本月入职</span><strong>186</strong><small class="good">计划完成 104%</small></div>
+          <div class="summary-cell"><span>待转正</span><strong>64</strong><small>其中 12 人本周到期</small></div>
+          <div class="summary-cell"><span>本月离职</span><strong>97</strong><small class="warn">离职率 1.18% · 预警线 1.5%</small></div>
+          <div class="summary-cell"><span>30 天内合同到期</span><strong>38</strong><small class="warn">需在到期前 30 天书面通知</small></div>
+        </section>
+
+        <section class="content-grid wide-left">
+          <article class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>待办理人事异动</h2><p>${MOVES.length - doneCount} 项待办 · 已办理 ${doneCount} 项</p></div><div class="segmented"><button class="active" type="button">全部</button><button type="button">入转调</button><button type="button">离职</button></div></div>
+            <div class="card-body flush" style="overflow-x:auto">
+              <table class="mc-table">
+                <thead><tr><th>员工</th><th>异动类型</th><th>异动内容</th><th>生效日期</th><th>当前节点</th><th></th></tr></thead>
+                <tbody>
+                  ${MOVES.map((m) => { const done = extra.moves[m.id]; return `<tr>
+                    <td>${personCell(m.who, person(m.who).department)}</td>
+                    <td>${badge(m.type, moveTone[m.type])}</td>
+                    <td style="max-width:220px">${m.detail}</td>
+                    <td class="mono">${m.date}</td>
+                    <td>${done ? `<span style="color:var(--mc-ok)">已办结 · 档案已更新</span>` : m.node}</td>
+                    <td>${done ? badge("已办结", "green") : `<button class="btn btn-secondary btn-sm" data-action="handle-move" data-id="${m.id}">办理</button>`}</td>
+                  </tr>`; }).join("")}
+                </tbody>
+              </table>
+            </div>
+          </article>
+          <aside class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>离职原因分析</h2><p>近 3 个月 · 主动离职 268 人</p></div></div>
+            <div class="card-body">
+              ${barList([["个人发展", "31%", 31], ["薪酬待遇", "22%", 22], ["工作强度 / 夜班", "18%", 18, "#6e97ee"], ["家庭与通勤", "15%", 15, "#a3bdf5"], ["试用期不适应", "9%", 9, "#a9adb5"], ["其他", "5%", 5, "#c9ccd2"]])}
+              <div class="mc-note"><i class="ti ti-bulb"></i><span>夜班岗位离职占比较上季度上升 4.2pt，建议在内容审核与直播审核项目试行夜班补贴阶梯。</span></div>
+            </div>
+          </aside>
+        </section>
+
+        <section class="content-grid wide-left">
+          <article class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>劳动合同到期提醒</h2><p>到期前 30 天需确认续签意向，并书面通知员工</p></div><button class="link-button" data-action="export-contracts">合同台账 <i class="ti ti-arrow-right"></i></button></div>
+            <div class="card-body flush" style="overflow-x:auto">
+              <table class="mc-table">
+                <thead><tr><th>员工</th><th>合同类型</th><th>到期日</th><th>剩余</th><th>续签意向</th></tr></thead>
+                <tbody>
+                  ${CONTRACTS.map((c, i) => { const d = extra.contracts[i]; return `<tr>
+                    <td>${personCell(c.who)}</td><td>${c.type}</td><td class="mono">${c.end}</td>
+                    <td class="mono" style="color:${c.days <= 14 ? "var(--mc-red)" : "var(--mc-ink-2)"};font-weight:600">${c.days} 天</td>
+                    <td>${d ? badge(d === "renew" ? "已发起续签" : "不再续签", d === "renew" ? "green" : "gray") : `<div class="approval-actions"><button class="btn btn-success-soft btn-sm" data-action="contract-renew" data-id="${i}"><i class="ti ti-check"></i>续签</button><button class="btn btn-secondary btn-sm" data-action="contract-end" data-id="${i}">不续签</button></div>`}</td>
+                  </tr>`; }).join("")}
+                </tbody>
+              </table>
+            </div>
+          </article>
+          <aside class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>员工关怀</h2><p>本周生日、司龄与慰问</p></div></div>
+            <div class="card-body" style="padding-top:4px">
+              <div class="todo-list">
+                <div class="todo-item"><span class="todo-icon blue"><i class="ti ti-cake"></i></span><div class="todo-copy"><strong>本周生日 126 人</strong><small>生日券已自动发放 · 1 月集体生日会 1-08</small></div></div>
+                <div class="todo-item"><span class="todo-icon"><i class="ti ti-award"></i></span><div class="todo-copy"><strong>司龄满 5 年 18 人 · 满 10 年 3 人</strong><small>年会表彰名单已同步行政中心</small></div></div>
+                <div class="todo-item"><span class="todo-icon amber"><i class="ti ti-heart-handshake"></i></span><div class="todo-copy"><strong>困难员工慰问 4 人</strong><small>工会慰问金审批中 · 待 HRBP 走访</small></div></div>
+                <div class="todo-item"><span class="todo-icon red"><i class="ti ti-message-report"></i></span><div class="todo-copy"><strong>员工意见箱新留言 7 条</strong><small>2 条涉及夜班餐食，已转行政中心</small></div></div>
+              </div>
+            </div>
+          </aside>
+        </section>
+      </div>`;
+  }
+
+  /* ---------- 绩效管理 ---------- */
+  const REVIEWS = [
+    { who: 1210, goal: "客户满意度 ≥ 96%", self: "A" },
+    { who: 1388, goal: "质检合格率 ≥ 98%", self: "S" },
+    { who: 1520, goal: "人均日处理量 ≥ 180", self: "B" },
+    { who: 1702, goal: "新人带教 6 人并全部转正", self: "A" },
+    { who: 1955, goal: "大促峰值接通率 ≥ 92%", self: "A" }
+  ];
+  function renderPerformance() {
+    const doneCount = Object.keys(extra.reviews).length;
+    const depts = [
+      ["呼叫中心事业部", 3118, 96, 82, "校准中", 3.42],
+      ["电商客服事业部", 1806, 94, 79, "待校准", 3.51],
+      ["内容审核事业部", 1558, 91, 71, "待校准", 3.38],
+      ["数据服务事业部", 1318, 98, 88, "已校准", 3.47],
+      ["集团职能中心", 416, 100, 93, "已校准", 3.56]
+    ];
+    const box = [
+      ["待观察", 186, "高潜力 · 绩效待提升"], ["潜力之星", 324, "高潜力 · 绩效达标"], ["超级明星", 96, "高潜力 · 高绩效"],
+      ["差距员工", 142, "中潜力 · 绩效待提升"], ["中坚力量", 3870, "中潜力 · 绩效达标"], ["绩效之星", 612, "中潜力 · 高绩效"],
+      ["问题员工", 58, "低潜力 · 绩效待提升"], ["基础员工", 2316, "低潜力 · 绩效达标"], ["熟练员工", 612, "低潜力 · 高绩效"]
+    ];
+    return `
+      <div class="page-enter">
+        ${pageHead("PERFORMANCE", "绩效管理", "2026 年度绩效考核：目标设定、自评、上级评估、校准与结果沟通全流程", `
+          <button class="btn btn-secondary" data-action="export-performance"><i class="ti ti-download"></i>导出考核结果</button>
+          <button class="btn btn-primary" data-action="remind-review"><i class="ti ti-bell-ringing"></i>催办未评估</button>
+        `)}
+        <section class="summary-strip">
+          <div class="summary-cell"><span>参与考核人数</span><strong>8,216</strong><small>年度考核 · 含项目制用工</small></div>
+          <div class="summary-cell"><span>自评提交率</span><strong>95.2%</strong><small class="good">较去年同期 +3.1pt</small></div>
+          <div class="summary-cell"><span>上级评估完成</span><strong>80.4%</strong><small class="warn">截止 2027-01-05</small></div>
+          <div class="summary-cell"><span>平均绩效得分</span><strong>3.46</strong><small>满分 5 分 · 正态分布</small></div>
+        </section>
+
+        <section class="mc-card" style="margin-bottom:16px">
+          <div class="card-head"><div class="card-title"><h2>2026 年度考核进度</h2><p>考核周期 2026-01-01 至 2026-12-31 · 结果用于年终奖与调薪</p></div>${badge("上级评估中", "amber")}</div>
+          <div class="card-body">
+            <div class="payroll-flow">
+              <div class="flow-step done"><span class="flow-marker"><i class="ti ti-check"></i></span><div><strong>目标设定</strong><small>01-15 已完成</small></div></div>
+              <div class="flow-step done"><span class="flow-marker"><i class="ti ti-check"></i></span><div><strong>员工自评</strong><small>12-20 已完成</small></div></div>
+              <div class="flow-step current"><span class="flow-marker"><i class="ti ti-user-star"></i></span><div><strong>上级评估</strong><small>进行中 · 80.4%</small></div></div>
+              <div class="flow-step"><span class="flow-marker"><i class="ti ti-scale"></i></span><div><strong>绩效校准</strong><small>计划 01-08</small></div></div>
+              <div class="flow-step"><span class="flow-marker"><i class="ti ti-messages"></i></span><div><strong>结果沟通</strong><small>计划 01-15</small></div></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="content-grid wide-left">
+          <article class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>部门考核进度</h2><p>自评、上级评估与校准状态</p></div></div>
+            <div class="card-body flush" style="overflow-x:auto">
+              <table class="mc-table">
+                <thead><tr><th>部门</th><th>考核人数</th><th>自评</th><th>上级评估</th><th>平均分</th><th>校准</th></tr></thead>
+                <tbody>
+                  ${depts.map((d, i) => `<tr>
+                    <td><div class="cell-primary"><span class="avatar avatar-md ${TONES[i]}">${d[0][0]}</span><strong>${d[0]}</strong></div></td>
+                    <td class="mono">${d[1].toLocaleString("zh-CN")}</td>
+                    <td class="mono">${d[2]}%</td>
+                    <td><div class="project-progress"><div class="mini-progress"><i style="width:${d[3]}%;${d[3] < 75 ? "background:var(--mc-red)" : ""}"></i></div><strong>${d[3]}%</strong></div></td>
+                    <td class="mono" style="font-weight:600;color:var(--mc-ink)">${d[5].toFixed(2)}</td>
+                    <td>${badge(d[4], d[4] === "已校准" ? "green" : d[4] === "校准中" ? "blue" : "amber")}</td>
+                  </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          </article>
+          <aside class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>等级分布</h2><p>实际分布 vs 建议分布</p></div></div>
+            <div class="card-body">
+              <div class="mc-dist">
+                ${[["S", 6, 5], ["A", 24, 20], ["B", 55, 60], ["C", 12, 12], ["D", 3, 3]].map((g) => `
+                  <div class="mc-dist-col"><div class="mc-dist-bars"><i class="actual" style="height:${g[1] * 1.6}px"></i><i class="target" style="height:${g[2] * 1.6}px"></i></div><strong>${g[0]}</strong><small>${g[1]}%</small></div>`).join("")}
+              </div>
+              <div class="mc-legend"><span><i style="background:var(--mc-green-600)"></i>实际</span><span><i style="background:#c9d7f8"></i>建议（S5 / A20 / B60 / C12 / D3）</span></div>
+              <div class="mc-note warn"><i class="ti ti-alert-triangle"></i><span>A 档占比超出建议 4pt，主要集中在电商客服事业部，校准会需重点讨论。</span></div>
+            </div>
+          </aside>
+        </section>
+
+        <section class="content-grid wide-left">
+          <article class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>人才盘点九宫格</h2><p>绩效 × 潜力 · 点击格子查看人员</p></div><span style="font-size:12px;color:var(--mc-muted)">纵轴：潜力 ↑ · 横轴：绩效 →</span></div>
+            <div class="card-body">
+              <div class="nine-box">
+                ${box.map((b, i) => `<button type="button" class="nine-cell lvl-${[2,3,4,1,2,3,0,1,2][i]}" data-action="nine-box" data-label="${b[0]}" data-count="${b[1]}"><strong>${b[0]}</strong><span class="mono">${b[1].toLocaleString("zh-CN")}</span><small>${b[2]}</small></button>`).join("")}
+              </div>
+            </div>
+          </article>
+          <aside class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>待我评估</h2><p>${REVIEWS.length - doneCount} 人待评 · 已评 ${doneCount} 人</p></div></div>
+            <div class="card-body" style="padding-top:4px">
+              <div class="todo-list">
+                ${REVIEWS.map((r, i) => { const p = person(r.who); const done = extra.reviews[i]; return `<div class="todo-item"><span class="avatar avatar-md ${p.avatarTone}">${avatarInitial(p.name)}</span><div class="todo-copy"><strong>${escapeHtml(p.name)} · 自评 ${r.self}</strong><small>${r.goal}</small></div>${done ? badge("已评 " + done, "green") : `<button class="btn btn-secondary btn-sm" data-action="open-review" data-id="${i}">去评估</button>`}</div>`; }).join("")}
+              </div>
+            </div>
+          </aside>
+        </section>
+      </div>`;
+  }
+
+  function openReviewDrawer(i) {
+    const r = REVIEWS[i]; const p = person(r.who);
+    const kpis = [[r.goal, "40%", "达成 103%"], ["服务质量与合规", "25%", "零重大投诉"], ["团队协作与带教", "20%", "带教 2 人"], ["出勤与纪律", "15%", "出勤率 98.6%"]];
+    openDrawer(`
+      ${drawerHeader("年度绩效评估")}
+      <div class="drawer-profile"><span class="avatar avatar-xl ${p.avatarTone}">${avatarInitial(p.name)}</span><div><h2>${escapeHtml(p.name)}</h2><p class="mono">${p.id} · ${p.position}</p><div class="drawer-profile-tags">${badge("自评 " + r.self, "blue")}${badge(p.department, "gray")}</div></div></div>
+      <div class="drawer-section"><div class="drawer-section-title"><h3>考核指标</h3><span style="font-size:12px;color:var(--mc-muted)">权重合计 100%</span></div>
+        <div class="todo-list">${kpis.map((k) => `<div class="todo-item"><span class="todo-icon blue"><i class="ti ti-target-arrow"></i></span><div class="todo-copy"><strong>${k[0]}</strong><small>权重 ${k[1]} · ${k[2]}</small></div></div>`).join("")}</div>
+      </div>
+      <div class="drawer-section"><div class="drawer-section-title"><h3>上级评定等级</h3></div>
+        <div class="rating-picker">${["S", "A", "B", "C", "D"].map((g) => `<button type="button" data-action="submit-review" data-id="${i}" data-grade="${g}"><strong>${g}</strong><small>${{ S: "卓越", A: "优秀", B: "达标", C: "待改进", D: "不合格" }[g]}</small></button>`).join("")}</div>
+        <p style="margin:12px 0 0;color:var(--mc-muted);font-size:12px">选择等级即提交，结果进入部门校准环节。</p>
+      </div>`);
+  }
+
+  /* ---------- 培训发展 ---------- */
+  const COURSES = [
+    ["新员工入职训练营", "新员工", "程予安", "12-30 09:00", 48, 50, "报名中"],
+    ["客服沟通与情绪管理", "岗位技能", "温书瑶", "12-30 14:00", 120, 120, "已满员"],
+    ["内容安全审核标准（2027 版）", "合规必修", "谢云舟", "01-02 10:00", 860, 1558, "进行中"],
+    ["一线班组长管理基础", "管理", "江以宁", "01-05 09:30", 32, 40, "报名中"],
+    ["数据标注质量规范", "岗位技能", "叶青禾", "01-06 14:00", 210, 260, "报名中"],
+    ["个人信息保护与保密", "合规必修", "温衡", "全月 · 线上", 7410, 8216, "进行中"]
+  ];
+  function renderTraining() {
+    return `
+      <div class="page-enter">
+        ${pageHead("LEARNING & DEVELOPMENT", "培训发展", "新员工培养、岗位技能与合规必修、证书管理和关键岗位人才梯队", `
+          <button class="btn btn-secondary" data-action="export-training"><i class="ti ti-download"></i>导出培训台账</button>
+          <button class="btn btn-primary" data-action="new-course"><i class="ti ti-plus"></i>新建培训计划</button>
+        `)}
+        <section class="summary-strip">
+          <div class="summary-cell"><span>本月培训场次</span><strong>148</strong><small>线下 62 · 线上 86</small></div>
+          <div class="summary-cell"><span>参训人次</span><strong>6,420</strong><small class="good">人均学时 6.8 小时</small></div>
+          <div class="summary-cell"><span>合规必修完成率</span><strong>90.2%</strong><small class="warn">截止 12-31 · 剩余 806 人</small></div>
+          <div class="summary-cell"><span>岗位证书即将到期</span><strong>${12 - Object.keys(extra.certs).length}</strong><small class="warn">30 天内 · 需安排复训</small></div>
+        </section>
+
+        <section class="content-grid wide-left">
+          <article class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>培训计划</h2><p>近两周开班 · 点击课程查看详情</p></div><div class="segmented"><button class="active" type="button">全部</button><button type="button">必修</button><button type="button">管理</button></div></div>
+            <div class="card-body flush" style="overflow-x:auto">
+              <table class="mc-table">
+                <thead><tr><th>课程</th><th>类别</th><th>讲师</th><th>时间</th><th>报名 / 覆盖</th><th>状态</th><th></th></tr></thead>
+                <tbody>
+                  ${COURSES.map((c, i) => `<tr class="clickable" data-course="${i}">
+                    <td><div class="cell-primary"><span class="avatar avatar-md ${TONES[i]}"><i class="ti ${["ti-school", "ti-headset", "ti-shield-check", "ti-users", "ti-database", "ti-lock"][i]}"></i></span><strong>${c[0]}</strong></div></td>
+                    <td>${badge(c[1], c[1] === "合规必修" ? "amber" : c[1] === "管理" ? "blue" : "gray")}</td>
+                    <td>${c[2]}</td><td class="mono">${c[3]}</td>
+                    <td><div class="project-progress"><div class="mini-progress"><i style="width:${Math.round(c[4] / c[5] * 100)}%"></i></div><strong>${c[4].toLocaleString("zh-CN")}/${c[5].toLocaleString("zh-CN")}</strong></div></td>
+                    <td>${badge(c[6], c[6] === "已满员" ? "gray" : c[6] === "进行中" ? "blue" : "green")}</td>
+                    <td><i class="ti ti-chevron-right" style="color:#a3a4a9"></i></td></tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          </article>
+          <aside class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>合规必修完成率</h2><p>《个人信息保护与保密》· 按事业部</p></div></div>
+            <div class="card-body">
+              ${barList([["数据服务", "97.1%", 97.1], ["集团职能", "96.4%", 96.4], ["呼叫中心", "91.8%", 91.8], ["电商客服", "88.6%", 88.6], ["内容审核", "82.3%", 82.3, "var(--mc-red)"]])}
+              <div class="mc-note warn"><i class="ti ti-alert-triangle"></i><span>内容审核事业部低于 85% 底线，夜班人员建议安排班前 30 分钟集中学习。</span></div>
+            </div>
+          </aside>
+        </section>
+
+        <section class="content-grid wide-left">
+          <article class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>关键岗位人才梯队</h2><p>继任者准备度 · 年度人才盘点结果</p></div></div>
+            <div class="card-body flush" style="overflow-x:auto">
+              <table class="mc-table">
+                <thead><tr><th>关键岗位</th><th>在任者</th><th>可立即接任</th><th>1–2 年内可接任</th><th>梯队健康度</th></tr></thead>
+                <tbody>
+                  ${[["交付运营副总裁", "陆景行", "陈望舒", "叶知行、苏明远", "green", "健康"], ["华东运营中心总监", "姜晚晴", "—", "苏明澈、顾屿", "amber", "需关注"], ["薪酬绩效经理", "许嘉禾", "顾青岚", "唐若溪", "green", "健康"], ["内容审核事业部总经理", "谢云舟", "—", "叶星阑", "red", "断层风险"], ["招聘经理", "程予安", "方云舒", "沈清和", "green", "健康"]].map((r) => `<tr><td><strong style="color:var(--mc-ink)">${r[0]}</strong></td><td>${r[1]}</td><td>${r[2] === "—" ? `<span style="color:var(--mc-red)">暂无</span>` : r[2]}</td><td>${r[3]}</td><td>${badge(r[5], r[4])}</td></tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          </article>
+          <aside class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>证书到期提醒</h2><p>上岗必需资质</p></div></div>
+            <div class="card-body" style="padding-top:4px">
+              <div class="todo-list">
+                ${[[2210, "内容审核员上岗证", "2027-01-06"], [2318, "内容审核员上岗证", "2027-01-09"], [905, "普通话二级甲等", "2027-01-14"], [3140, "数据安全培训证明", "2027-01-20"]].map((c, i) => { const p = person(c[0]); const done = extra.certs[i]; return `<div class="todo-item"><span class="avatar avatar-md ${p.avatarTone}">${avatarInitial(p.name)}</span><div class="todo-copy"><strong>${escapeHtml(p.name)} · ${c[1]}</strong><small>到期 ${c[2]}</small></div>${done ? badge("已通知", "green") : `<button class="btn btn-secondary btn-sm" data-action="notify-cert" data-id="${i}">通知复训</button>`}</div>`; }).join("")}
+              </div>
+            </div>
+          </aside>
+        </section>
+      </div>`;
+  }
+
+  function openCourseDrawer(i) {
+    const c = COURSES[i];
+    openDrawer(`
+      ${drawerHeader("培训课程详情")}
+      <div class="drawer-profile"><span class="avatar avatar-xl ${TONES[i]}"><i class="ti ti-school"></i></span><div><h2>${c[0]}</h2><p>${c[1]} · 讲师 ${c[2]}</p><div class="drawer-profile-tags">${badge(c[6], "blue")}${badge(c[3], "gray")}</div></div></div>
+      <div class="drawer-section"><div class="drawer-section-title"><h3>课程信息</h3></div>
+        <div class="info-grid">
+          <div class="info-cell"><span>报名 / 覆盖</span><strong class="mono">${c[4].toLocaleString("zh-CN")} / ${c[5].toLocaleString("zh-CN")}</strong></div>
+          <div class="info-cell"><span>课时</span><strong>${c[1] === "合规必修" ? "1.5 小时 · 线上" : "6 小时 · 线下"}</strong></div>
+          <div class="info-cell"><span>考核方式</span><strong>${c[1] === "合规必修" ? "线上考试 ≥ 80 分" : "实操考核 + 笔试"}</strong></div>
+          <div class="info-cell"><span>培训地点</span><strong>${c[3].includes("线上") ? "美宸学堂" : "总部 3F 培训教室"}</strong></div>
+        </div>
+      </div>
+      <div class="drawer-section"><div class="drawer-section-title"><h3>课程大纲</h3></div>
+        <div class="lifecycle">${["课程导入与目标", "核心知识讲解", "案例研讨与演练", "考核与反馈"].map((s, k) => `<div class="life-item ${k === 0 ? "latest" : ""}"><span class="life-dot"></span><div class="life-copy"><strong>第 ${k + 1} 节 · ${s}</strong><small>${[20, 90, 60, 30][k]} 分钟</small></div></div>`).join("")}</div>
+      </div>
+      <div class="drawer-section"><button class="btn btn-primary" style="width:100%" data-action="assign-course" data-id="${i}"><i class="ti ti-user-plus"></i>指派学员</button></div>`);
+  }
+
+  /* ---------- 假勤福利 ---------- */
+  const LEAVES = [
+    { who: 1450, type: "年假", days: "3 天", range: "01-02 至 01-04", reason: "元旦探亲" },
+    { who: 1622, type: "病假", days: "1 天", range: "12-29", reason: "就医 · 已上传病历" },
+    { who: 2730, type: "婚假", days: "10 天", range: "01-06 至 01-15", reason: "婚假 · 已提交结婚证" },
+    { who: 3018, type: "调休", days: "0.5 天", range: "12-30 下午", reason: "周末加班调休" },
+    { who: 4122, type: "事假", days: "2 天", range: "01-03 至 01-04", reason: "办理户籍事务" }
+  ];
+  function renderBenefits() {
+    const pending = LEAVES.filter((_, i) => !extra.leaves[i]).length;
+    return `
+      <div class="page-enter">
+        ${pageHead("LEAVE & BENEFITS", "假勤福利", "假期额度与请假审批、社保公积金申报和员工福利项目", `
+          <button class="btn btn-secondary" data-action="export-benefits"><i class="ti ti-download"></i>导出社保台账</button>
+          <button class="btn btn-primary" data-action="leave-policy"><i class="ti ti-settings"></i>假期规则</button>
+        `)}
+        <section class="summary-strip">
+          <div class="summary-cell"><span>今日休假</span><strong>214</strong><small>占在册 2.6%</small></div>
+          <div class="summary-cell"><span>待审批假期</span><strong>${pending + 13}</strong><small>其中 ${pending} 条需我审批</small></div>
+          <div class="summary-cell"><span>年假使用率</span><strong>71.2%</strong><small class="warn">剩余 9,840 天 · 可结转至 3 月</small></div>
+          <div class="summary-cell"><span>本月社保公积金</span><strong>¥9.84M</strong><small class="good">单位部分 · 3 城申报完成 2 城</small></div>
+        </section>
+
+        <section class="content-grid wide-left">
+          <article class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>请假审批</h2><p>需我审批 ${pending} 条</p></div></div>
+            <div class="card-body flush" style="overflow-x:auto">
+              <table class="mc-table">
+                <thead><tr><th>申请人</th><th>假期类型</th><th>时长</th><th>日期</th><th>事由</th><th></th></tr></thead>
+                <tbody>
+                  ${LEAVES.map((l, i) => { const d = extra.leaves[i]; return `<tr><td>${personCell(l.who)}</td><td>${badge(l.type, l.type === "病假" ? "amber" : l.type === "婚假" ? "blue" : "gray")}</td><td class="mono">${l.days}</td><td class="mono">${l.range}</td><td>${l.reason}</td>
+                    <td>${d ? badge(d === "ok" ? "已同意" : "已驳回", d === "ok" ? "green" : "red") : `<div class="approval-actions"><button class="btn btn-success-soft btn-sm" data-action="leave-ok" data-id="${i}"><i class="ti ti-check"></i>同意</button><button class="btn btn-danger-soft btn-sm" data-action="leave-no" data-id="${i}"><i class="ti ti-x"></i>驳回</button></div>`}</td></tr>`; }).join("")}
+                </tbody>
+              </table>
+            </div>
+          </article>
+          <aside class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>本月假期构成</h2><p>共 4,268 人天</p></div></div>
+            <div class="card-body">
+              ${barList([["年假", "1,862", 44], ["调休", "1,026", 24, "#3d74e6"], ["病假", "684", 16, "#6e97ee"], ["事假", "412", 10, "#a3bdf5"], ["婚产假等", "284", 7, "#a9adb5"]])}
+            </div>
+          </aside>
+        </section>
+
+        <section class="content-grid wide-left">
+          <article class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>社保公积金申报</h2><p>2026 年 12 月 · 按参保城市</p></div></div>
+            <div class="card-body flush" style="overflow-x:auto">
+              <table class="mc-table">
+                <thead><tr><th>参保城市</th><th>参保人数</th><th>本月增员 / 减员</th><th>单位缴纳</th><th>个人缴纳</th><th>状态</th></tr></thead>
+                <tbody>
+                  ${[["北京", "3,368", "+78 / −41", "¥4.12M", "¥1.58M", "已申报", "green"], ["上海", "2,876", "+64 / −35", "¥3.76M", "¥1.41M", "已申报", "green"], ["成都", "1,972", "+44 / −21", "¥1.96M", "¥0.79M", "待申报 · 截止 12-31", "amber"]].map((r, i) => `<tr><td><div class="cell-primary"><span class="avatar avatar-md ${TONES[i]}">${r[0][0]}</span><strong>${r[0]}</strong></div></td><td class="mono">${r[1]}</td><td class="mono">${r[2]}</td><td class="mono" style="color:var(--mc-ink);font-weight:600">${r[3]}</td><td class="mono">${r[4]}</td><td>${badge(r[5], r[6])}</td></tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+            <div class="table-meta"><span>缴费基数按 2026 年度社平工资口径执行。</span><span>币种：人民币</span></div>
+          </article>
+          <aside class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>福利项目</h2><p>覆盖率</p></div></div>
+            <div class="card-body">
+              ${barList([["补充医疗保险", "100%", 100], ["年度体检", "86%", 86], ["春节福利礼包", "已采购", 100, "#3d74e6"], ["夜班餐补", "1,946 人", 72, "#6e97ee"], ["交通补贴", "3,120 人", 38, "#a3bdf5"]])}
+              <div class="mc-note"><i class="ti ti-gift"></i><span>春节福利礼包 1 月 20 日前发放至各运营中心。</span></div>
+            </div>
+          </aside>
+        </section>
+      </div>`;
+  }
+
+  /* ---------- 人事报表 ---------- */
+  const REPORTS = [
+    ["员工花名册", "ti-address-book", "全员基础信息 · 实时"],
+    ["人员异动月报", "ti-arrows-exchange", "入转调离明细"],
+    ["离职分析报告", "ti-user-minus", "离职率与原因结构"],
+    ["人工成本分析", "ti-coin-yuan", "按部门 / 项目归集"],
+    ["考勤汇总表", "ti-calendar-stats", "出勤、加班、异常"],
+    ["社保公积金台账", "ti-shield-heart", "按城市参保明细"],
+    ["培训统计报表", "ti-school", "场次、人次、学时"],
+    ["绩效结果报表", "ti-chart-bar", "等级分布与得分"]
+  ];
+  function renderReports() {
+    const active = EMPLOYEES.filter((e) => e.status !== "离职");
+    const tenure = [0, 0, 0, 0];
+    const edu = {};
+    active.forEach((e) => {
+      const y = 2026 - Number(String(e.hireDate).slice(0, 4));
+      tenure[y < 1 ? 0 : y < 3 ? 1 : y < 5 ? 2 : 3]++;
+      edu[e.education] = (edu[e.education] || 0) + 1;
+    });
+    const total = active.length || 1;
+    const pct = (n) => (n / total * 100);
+    const months = [["7 月", 7836, 312, 108], ["8 月", 7912, 286, 98], ["9 月", 7998, 274, 104], ["10 月", 8046, 238, 112], ["11 月", 8128, 258, 94], ["12 月", 8216, 186, 97]];
+    return `
+      <div class="page-enter">
+        ${pageHead("HR ANALYTICS", "人事报表", "核心人事指标、人员结构分析与常用报表一键导出", `
+          <button class="btn btn-secondary" data-action="subscribe-report"><i class="ti ti-mail"></i>订阅月报</button>
+          <button class="btn btn-primary" data-action="export-report" data-id="0"><i class="ti ti-download"></i>导出花名册</button>
+        `)}
+        <section class="summary-strip">
+          <div class="summary-cell"><span>在册人数</span><strong>${EMPLOYEES.length.toLocaleString("zh-CN")}</strong><small class="good">半年净增 380 人</small></div>
+          <div class="summary-cell"><span>半年平均离职率</span><strong>1.27%</strong><small class="good">低于行业均值 2.1%</small></div>
+          <div class="summary-cell"><span>人均月人工成本</span><strong>¥6,915</strong><small>含社保公积金与福利</small></div>
+          <div class="summary-cell"><span>人效（营收 / 人）</span><strong>¥1.12 万</strong><small class="good">同比 +6.4%</small></div>
+        </section>
+
+        <section class="mc-card" style="margin-bottom:16px">
+          <div class="card-head"><div class="card-title"><h2>核心人事指标 · 近 6 个月</h2><p>月末在册、入职、离职与离职率</p></div></div>
+          <div class="card-body flush" style="overflow-x:auto">
+            <table class="mc-table">
+              <thead><tr><th>月份</th><th>月末在册</th><th>入职</th><th>离职</th><th>离职率</th><th>净增</th><th>趋势</th></tr></thead>
+              <tbody>
+                ${months.map((m, i) => { const rate = (m[3] / m[1] * 100); return `<tr><td><strong style="color:var(--mc-ink)">${m[0]}</strong></td><td class="mono">${m[1].toLocaleString("zh-CN")}</td><td class="mono">${m[2]}</td><td class="mono">${m[3]}</td><td class="mono" style="color:${rate > 1.35 ? "var(--mc-red)" : "var(--mc-ink-2)"}">${rate.toFixed(2)}%</td><td class="mono" style="color:var(--mc-ok)">+${m[2] - m[3]}</td><td><div class="mini-progress" style="width:120px"><i style="width:${(m[1] - 7700) / 6}%"></i></div></td></tr>`; }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="content-grid equal">
+          <article class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>司龄结构</h2><p>基于员工档案实时计算 · ${total.toLocaleString("zh-CN")} 人</p></div></div>
+            <div class="card-body">${barList([["1 年以内", tenure[0].toLocaleString("zh-CN"), pct(tenure[0])], ["1–3 年", tenure[1].toLocaleString("zh-CN"), pct(tenure[1]), "#3d74e6"], ["3–5 年", tenure[2].toLocaleString("zh-CN"), pct(tenure[2]), "#6e97ee"], ["5 年以上", tenure[3].toLocaleString("zh-CN"), pct(tenure[3]), "#a3bdf5"]])}</div>
+          </article>
+          <article class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>学历结构</h2><p>基于员工档案实时计算</p></div></div>
+            <div class="card-body">${barList(Object.entries(edu).sort((a, b) => b[1] - a[1]).map((e, i) => [e[0], e[1].toLocaleString("zh-CN"), pct(e[1]), ["", "#3d74e6", "#6e97ee", "#a3bdf5", "#a9adb5"][i]]))}</div>
+          </article>
+        </section>
+
+        <section class="mc-card">
+          <div class="card-head"><div class="card-title"><h2>报表中心</h2><p>常用报表 · 点击导出演示数据（CSV）</p></div></div>
+          <div class="card-body">
+            <div class="report-grid">
+              ${REPORTS.map((r, i) => `<button type="button" class="report-tile" data-action="export-report" data-id="${i}"><span class="todo-icon blue"><i class="ti ${r[1]}"></i></span><span class="report-copy"><strong>${r[0]}</strong><small>${r[2]}</small></span><i class="ti ti-download"></i></button>`).join("")}
+            </div>
+          </div>
+        </section>
+      </div>`;
+  }
+
+  /* ---------- 首页补充：人事日历 + 快捷入口 ---------- */
+  function dashboardExtras() {
+    const quick = [["employees", "ti-user-plus", "办理入职"], ["relations", "ti-arrows-exchange", "人事异动"], ["benefits", "ti-beach", "请假审批"], ["performance", "ti-chart-bar", "绩效评估"], ["training", "ti-school", "培训计划"], ["payroll", "ti-wallet", "薪酬核算"], ["approvals", "ti-checks", "审批中心"], ["reports", "ti-report-analytics", "人事报表"]];
+    const cal = [["12-29", "周二", "数据标注师 42 人集中入职", "relations"], ["12-30", "周三", "12 月工资发放 · 新员工训练营开班", "payroll"], ["12-31", "周四", "成都社保申报截止 · 合规必修截止", "benefits"], ["01-05", "下周一", "年度绩效上级评估截止", "performance"], ["01-08", "下周四", "绩效校准会 · 集体生日会", "performance"]];
+    return `
+        <section class="content-grid equal" style="margin-top:16px">
+          <article class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>人事日历</h2><p>近期关键节点</p></div></div>
+            <div class="card-body" style="padding-top:4px">
+              <div class="hr-calendar">
+                ${cal.map((c) => `<button type="button" class="hr-cal-item" data-nav="${c[3]}"><span class="hr-cal-date"><strong class="mono">${c[0]}</strong><small>${c[1]}</small></span><span class="hr-cal-text">${c[2]}</span><i class="ti ti-chevron-right"></i></button>`).join("")}
+              </div>
+            </div>
+          </article>
+          <article class="mc-card">
+            <div class="card-head"><div class="card-title"><h2>快捷入口</h2><p>常用人事业务</p></div></div>
+            <div class="card-body">
+              <div class="quick-grid">
+                ${quick.map((q) => `<button type="button" class="quick-tile" data-nav="${q[0]}"><i class="ti ${q[1]}"></i><span>${q[2]}</span></button>`).join("")}
+              </div>
+            </div>
+          </article>
+        </section>`;
+  }
+
+  function extraAction(action, el) {
+    const id = el && el.dataset ? el.dataset.id : null;
+    switch (action) {
+      case "handle-move": extra.moves[id] = 1; saveExtra(); renderCurrentPage(); showToast(`异动 ${id} 已办理，员工档案与薪酬信息已同步更新`); return true;
+      case "contract-renew": extra.contracts[id] = "renew"; saveExtra(); renderCurrentPage(); showToast("已发起续签，续签通知书将推送至员工"); return true;
+      case "contract-end": extra.contracts[id] = "end"; saveExtra(); renderCurrentPage(); showToast("已记录不续签，系统将生成终止通知书", "ti-file-text"); return true;
+      case "new-move": showToast("请选择异动类型：入职、转正、调岗、晋升或离职（演示）", "ti-arrows-exchange"); return true;
+      case "export-relations": exportGenericCsv("美宸人力-人事异动月报-演示.csv", [["单号", "员工", "类型", "内容", "生效日期", "节点"], ...MOVES.map((m) => [m.id, person(m.who).name, m.type, m.detail, m.date, extra.moves[m.id] ? "已办结" : m.node])], "人事异动月报已导出"); return true;
+      case "export-contracts": exportGenericCsv("美宸人力-合同到期台账-演示.csv", [["员工", "工号", "合同类型", "到期日", "剩余天数"], ...CONTRACTS.map((c) => [person(c.who).name, person(c.who).id, c.type, c.end, c.days])], "合同台账已导出"); return true;
+      case "open-review": openReviewDrawer(Number(id)); return true;
+      case "submit-review": extra.reviews[id] = el.dataset.grade; saveExtra(); closeDrawer(); renderCurrentPage(); showToast(`已评定为 ${el.dataset.grade}，进入部门校准`); return true;
+      case "remind-review": showToast("已向 1,610 名未完成评估的管理者发送催办提醒", "ti-bell-ringing"); return true;
+      case "nine-box": showToast(`${el.dataset.label}：${Number(el.dataset.count).toLocaleString("zh-CN")} 人，名单已按事业部生成（演示）`, "ti-layout-grid"); return true;
+      case "export-performance": exportGenericCsv("美宸人力-绩效结果-演示.csv", [["等级", "实际占比", "建议占比"], ["S", "6%", "5%"], ["A", "24%", "20%"], ["B", "55%", "60%"], ["C", "12%", "12%"], ["D", "3%", "3%"]], "绩效结果已导出"); return true;
+      case "new-course": showToast("演示版已保留培训计划创建入口", "ti-school"); return true;
+      case "assign-course": closeDrawer(); showToast(`《${COURSES[id][0]}》已指派至相关岗位人员`); return true;
+      case "notify-cert": extra.certs[id] = 1; saveExtra(); renderCurrentPage(); showToast("复训通知已发送，并同步至员工直属上级"); return true;
+      case "export-training": exportGenericCsv("美宸人力-培训台账-演示.csv", [["课程", "类别", "讲师", "时间", "报名", "覆盖", "状态"], ...COURSES], "培训台账已导出"); return true;
+      case "leave-ok": case "leave-no": extra.leaves[id] = action === "leave-ok" ? "ok" : "no"; saveExtra(); renderCurrentPage(); showToast(action === "leave-ok" ? "已同意，假期余额与排班已同步" : "已驳回并通知申请人"); return true;
+      case "leave-policy": showToast("假期规则：年假按司龄 5/10/15 天，病假需附证明（演示）", "ti-settings"); return true;
+      case "export-benefits": exportGenericCsv("美宸人力-社保台账-演示.csv", [["城市", "参保人数", "增减员", "单位缴纳", "个人缴纳"], ["北京", 3368, "+78/-41", "4.12M", "1.58M"], ["上海", 2876, "+64/-35", "3.76M", "1.41M"], ["成都", 1972, "+44/-21", "1.96M", "0.79M"]], "社保台账已导出"); return true;
+      case "subscribe-report": showToast("已订阅人事月报，每月 1 日 09:00 发送至邮箱", "ti-mail"); return true;
+      case "export-report": {
+        const r = REPORTS[Number(id)];
+        const rows = [["工号", "姓名", "部门", "岗位", "运营中心", "用工类型", "入职日期", "状态"]];
+        EMPLOYEES.slice(0, 200).forEach((e) => rows.push([e.id, e.name, e.department, e.position, e.region, e.type, e.hireDate, e.status]));
+        exportGenericCsv(`美宸人力-${r[0]}-演示.csv`, rows, `${r[0]}已导出（演示数据）`);
+        return true;
+      }
+      default: return false;
+    }
+  }
+
   const PAGE_RENDERERS = {
+    relations: renderRelations,
+    performance: renderPerformance,
+    training: renderTraining,
+    benefits: renderBenefits,
+    reports: renderReports,
     dashboard: renderDashboard,
     organization: renderOrganization,
     employees: renderEmployees,
@@ -1354,6 +1888,24 @@
           <div class="life-item latest"><span class="life-dot"></span><div class="life-copy"><strong>当前岗位与项目安排</strong><small>${employee.position} · ${project ? project.name : employee.department}</small></div></div>
           <div class="life-item"><span class="life-dot"></span><div class="life-copy"><strong>完成试用期转正</strong><small>${employee.status === "试用期" ? "试用期进行中，预计 2027-03-28 前完成" : "考核通过，劳动合同与人事档案已归档"}</small></div></div>
           <div class="life-item"><span class="life-dot"></span><div class="life-copy"><strong>完成入职办理</strong><small class="mono">${latestDate} · 合同、证照与岗位培训已完成</small></div></div>
+        </div>
+      </div>
+      <div class="drawer-section">
+        <div class="drawer-section-title"><h3>合同与证照</h3>${employee.status === "试用期" ? '<span class="status-badge status-blue">试用期</span>' : '<span class="status-badge status-green">合同有效</span>'}</div>
+        <div class="info-grid">
+          <div class="info-cell"><span>合同类型</span><strong>${employee.type === "全职" ? "固定期限劳动合同" : employee.type === "实习" ? "实习协议" : "劳务 / 项目协议"}</strong></div>
+          <div class="info-cell"><span>合同期限</span><strong class="mono">${employee.hireDate} 至 ${Number(employee.hireDate.slice(0, 4)) + 3 > 2026 ? Number(employee.hireDate.slice(0, 4)) + 3 : 2029}${employee.hireDate.slice(4)}</strong></div>
+          <div class="info-cell"><span>社保公积金</span><strong>${employee.region.replace("运营中心", "")} · 正常缴纳</strong></div>
+          <div class="info-cell"><span>上岗证书</span><strong>${employee.deptIndex === 8 ? "内容审核员上岗证 · 有效" : "岗位培训合格证 · 有效"}</strong></div>
+        </div>
+      </div>
+      <div class="drawer-section">
+        <div class="drawer-section-title"><h3>绩效与培训</h3><button class="link-button" data-nav-drawer="performance">绩效管理 <i class="ti ti-arrow-right"></i></button></div>
+        <div class="info-grid">
+          <div class="info-cell"><span>2025 年度绩效</span><strong>${["A", "B+", "B", "A", "S", "B"][employee.name.charCodeAt(0) % 6]}</strong></div>
+          <div class="info-cell"><span>2026 上半年</span><strong>${["B+", "A", "B", "A", "B", "S"][employee.name.charCodeAt(1 % employee.name.length) % 6]}</strong></div>
+          <div class="info-cell"><span>本年学时</span><strong class="mono">${18 + (employee.name.charCodeAt(0) % 30)} 小时</strong></div>
+          <div class="info-cell"><span>剩余年假</span><strong class="mono">${(employee.name.charCodeAt(0) % 8) + 2} 天</strong></div>
         </div>
       </div>
       <div class="drawer-section" style="background:#fafafb">
@@ -1541,6 +2093,7 @@
   }
 
   function handlePageAction(action, element) {
+    if (extraAction(action, element)) return;
     switch (action) {
       case "open-add-employee":
         if (state.role.id === "audit") {
@@ -1807,6 +2360,11 @@
         openEmployeeDrawer(employee.dataset.employee);
         return;
       }
+      const course = event.target.closest("[data-course]");
+      if (course && !event.target.closest("[data-action]")) {
+        openCourseDrawer(Number(course.dataset.course));
+        return;
+      }
       const department = event.target.closest("[data-department]");
       if (department) {
         state.employeeFilters = { query: "", department: department.dataset.department, project: "", status: "" };
@@ -1894,6 +2452,8 @@
       }
     });
     document.getElementById("detailDrawer").addEventListener("click", (event) => {
+      const jump = event.target.closest("[data-nav-drawer]");
+      if (jump) { closeDrawer(); navigate(jump.dataset.navDrawer); return; }
       const action = event.target.closest("[data-action]");
       if (action) handlePageAction(action.dataset.action, action);
     });
